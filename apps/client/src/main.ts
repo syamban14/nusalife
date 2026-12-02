@@ -981,6 +981,7 @@ function animate(nowMs: number): void {
 
   const serverNowMs = Date.now() + serverTimeOffsetMs;
   const gameTime = computeGameTime(worldEpochMs, serverNowMs);
+  worldScene.updateTrafficLights(serverNowMs);
 
   if (activePlayer && localAvatar) {
     controller.update(dt, worldScene.camera);

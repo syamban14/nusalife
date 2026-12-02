@@ -10,3 +10,4 @@ apps/server/data/
 assets-blender/*.blend1
 assets-blender/*.blend
 assets-blender/renders/
+__pycache__/

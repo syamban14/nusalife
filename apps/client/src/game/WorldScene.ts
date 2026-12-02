@@ -15,34 +15,56 @@ export interface BuildingCollider {
   maxZ: number;
 }
 
+interface TrafficSignalMats {
+  red: THREE.MeshStandardMaterial | null;
+  yellow: THREE.MeshStandardMaterial | null;
+  green: THREE.MeshStandardMaterial | null;
+}
+
+// Koordinat pepohonan Distrik 1 dalam Three.js (z = -y_blender)
 const TREE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
-  [-15, -15],
-  [15, -15],
-  [-15, 15],
-  [15, 15],
-  [-20, -24],
-  [20, -24],
-  [-20, 22],
-  [20, 22],
-  [-38, -16],
-  [-38, 12],
-  [40, -18],
-  [40, 14],
-  [-12, 42],
-  [12, 42],
-  [-14, -42],
-  [14, -42]
+  [-8.4, -8.4],
+  [8.4, 8.4],
+  [-9.4, -26.0],
+  [9.4, -26.0],
+  [-9.4, 26.0],
+  [9.4, 26.0],
+  [-26.0, -9.4],
+  [-26.0, 9.4],
+  [26.0, -9.4],
+  [26.0, 9.4],
+  [-41.5, 21.5],
+  [-41.5, 30.0],
+  [-41.5, 38.5],
+  [-30.0, 41.5],
+  [-22.5, 41.5],
+  [-24.0, -24.0],
+  [-36.0, -24.0],
+  [-24.0, -36.0],
+  [-36.0, -36.0],
+  [24.0, 24.0],
+  [36.0, 24.0],
+  [24.0, 36.0],
+  [36.0, 36.0]
 ];
 
 const LAMP_PLACEMENTS: ReadonlyArray<readonly [number, number, number]> = [
-  [-5.5, -18, Math.PI / 2],
-  [5.5, -18, -Math.PI / 2],
-  [-5.5, 18, Math.PI / 2],
-  [5.5, 18, -Math.PI / 2],
-  [-18, -5.5, 0],
-  [-18, 5.5, Math.PI],
-  [18, -5.5, 0],
-  [18, 5.5, Math.PI]
+  [-10.2, -20.8, 0],
+  [10.2, -20.8, 0],
+  [-10.2, 20.8, Math.PI],
+  [10.2, 20.8, Math.PI],
+  [-20.8, 10.2, Math.PI / 2],
+  [-20.8, -10.2, Math.PI / 2],
+  [20.8, 10.2, -Math.PI / 2],
+  [20.8, -10.2, -Math.PI / 2],
+  [-18.4, -26.0, Math.PI / 2],
+  [18.4, -26.0, -Math.PI / 2],
+  [-18.4, 22.0, Math.PI / 2],
+  [18.4, 22.0, -Math.PI / 2],
+  [-26.0, -18.4, 0],
+  [26.0, -18.4, 0],
+  [-26.0, 18.4, Math.PI],
+  [26.0, 18.4, Math.PI]
 ];
 
 export class WorldScene {
@@ -60,6 +82,11 @@ export class WorldScene {
   private assetsGroup: THREE.Group | null = null;
   private readonly glowMaterials = new Set<THREE.MeshStandardMaterial>();
   private readonly nightPointLights: THREE.PointLight[] = [];
+  private readonly signTextures: THREE.CanvasTexture[] = [];
+  private readonly signMaterials: THREE.MeshBasicMaterial[] = [];
+  private signalGroupA: TrafficSignalMats = { red: null, yellow: null, green: null };
+  private signalGroupB: TrafficSignalMats = { red: null, yellow: null, green: null };
+  private lastTrafficBucket = -1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.camera = new THREE.PerspectiveCamera(
@@ -87,12 +114,14 @@ export class WorldScene {
     this.hemiLight = new THREE.HemisphereLight('#dff6ff', '#486152', 0.75);
     this.scene.add(this.hemiLight);
 
+    // 6 titik cahaya hangat ringan untuk malam (tanpa shadow map ekstra)
     const pointConfigs: ReadonlyArray<readonly [string, number, number, number, number]> = [
-      ['#fde68a', 30, 0, 5.2, 0],
-      ['#ffdfa0', 26, 0, 4.5, -18],
-      ['#ffdfa0', 26, 0, 4.5, 18],
-      ['#ffdfa0', 26, -18, 4.5, 0],
-      ['#ffdfa0', 26, 18, 4.5, 0]
+      ['#fde68a', 32, 0, 5.2, 0],
+      ['#ffdfa0', 26, -14, 5.4, -14],
+      ['#ffdfa0', 26, 14, 5.4, -14],
+      ['#ffdfa0', 26, -14, 5.4, 14],
+      ['#ffdfa0', 26, 14, 5.4, 14],
+      ['#ffe4a8', 24, -30.5, 3.6, 0]
     ];
     for (const [hex, dist, px, py, pz] of pointConfigs) {
       const pl = new THREE.PointLight(hex, 0, dist, 1.5);
@@ -164,30 +193,28 @@ export class WorldScene {
     const roadMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 });
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 });
 
-    // Jalan utama Utara-Selatan & Timur-Barat (greybox sebelum Road Kit dimuat)
-    const roadNS = new THREE.Mesh(new THREE.BoxGeometry(8, 0.04, groundSize - 10), roadMat);
-    roadNS.position.set(0, 0.02, 0);
-    roadNS.receiveShadow = true;
+    const ringN = new THREE.Mesh(new THREE.BoxGeometry(36, 0.04, 8), roadMat);
+    ringN.position.set(0, 0.02, -14);
+    const ringS = new THREE.Mesh(new THREE.BoxGeometry(36, 0.04, 8), roadMat);
+    ringS.position.set(0, 0.02, 14);
+    const ringW = new THREE.Mesh(new THREE.BoxGeometry(8, 0.04, 36), roadMat);
+    ringW.position.set(-14, 0.021, 0);
+    const ringE = new THREE.Mesh(new THREE.BoxGeometry(8, 0.04, 36), roadMat);
+    ringE.position.set(14, 0.021, 0);
 
-    const roadEW = new THREE.Mesh(new THREE.BoxGeometry(groundSize - 10, 0.04, 8), roadMat);
-    roadEW.position.set(0, 0.021, 0);
-    roadEW.receiveShadow = true;
+    const plazaPad = new THREE.Mesh(new THREE.BoxGeometry(20, 0.06, 20), sidewalkMat);
+    plazaPad.position.set(0, 0.03, 0);
 
-    // Trotoar keliling Alun-Alun
-    const plazaRing = new THREE.Mesh(new THREE.BoxGeometry(26, 0.06, 26), sidewalkMat);
-    plazaRing.position.set(0, 0.03, 0);
-    plazaRing.receiveShadow = true;
-
-    this.greyboxGroup.add(roadNS, roadEW, plazaRing);
+    this.greyboxGroup.add(ringN, ringS, ringW, ringE, plazaPad);
   }
 
   private buildDistrictLandmarks(): void {
     const markerSpots: Record<string, [number, number]> = {
-      masjid: [0, -20.5],
-      kantor: [20.5, -2],
-      warung: [-19.5, -2],
-      kos: [0, 21],
-      'alun-alun': [0, 8]
+      masjid: [0, -21.2],
+      kantor: [21.5, 0],
+      warung: [-26.2, 0],
+      kos: [0, 21.8],
+      'alun-alun': [0, 7.5]
     };
 
     for (const zone of DISTRICT_1_ZONES) {
@@ -214,10 +241,28 @@ export class WorldScene {
           })
         );
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(spot[0], 0.11, spot[1]);
+        ring.position.set(spot[0], 0.21, spot[1]);
         this.scene.add(ring);
       }
     }
+
+    // Collider booth belakang Foodcourt agar area makan depan terbuka bebas dimasuki pemain
+    this.colliders.push({
+      id: 'foodcourt-stalls',
+      minX: -37.8,
+      maxX: -33.6,
+      minZ: -7.8,
+      maxZ: 7.8
+    });
+
+    // Collider pos gate parkir SW
+    this.colliders.push({
+      id: 'parking-gate',
+      minX: -22.5,
+      maxX: -20.7,
+      minZ: 29.2,
+      maxZ: 30.8
+    });
   }
 
   private buildZoneStructure(zone: ZoneDefinition): void {
@@ -226,141 +271,20 @@ export class WorldScene {
 
     if (zone.id === 'alun-alun') {
       const grass = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width, 0.12, zone.size.depth),
+        new THREE.BoxGeometry(20, 0.12, 20),
         new THREE.MeshStandardMaterial({ color: '#2ea066', roughness: 0.9 })
       );
       grass.position.y = 0.06;
-      grass.receiveShadow = true;
-
-      // Monumen eco-pillar di tengah alun-alun
-      const pedestal = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.2, 2.6, 0.6, 8),
-        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7 })
-      );
-      pedestal.position.y = 0.4;
-      pedestal.castShadow = true;
-      pedestal.receiveShadow = true;
-
-      const pillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.65, 4.2, 6),
-        new THREE.MeshStandardMaterial({ color: '#0f9d78', roughness: 0.5 })
-      );
-      pillar.position.y = 2.7;
-      pillar.castShadow = true;
-
-      group.add(grass, pedestal, pillar);
-    } else if (zone.id === 'masjid') {
-      const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width, 5.2, zone.size.depth),
-        new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.75 })
-      );
-      wall.position.y = 2.6;
-      wall.castShadow = true;
-      wall.receiveShadow = true;
-
-      const roofLower = new THREE.Mesh(
-        new THREE.ConeGeometry(10.5, 2.4, 4),
-        new THREE.MeshStandardMaterial({ color: '#0f9d78', roughness: 0.6 })
-      );
-      roofLower.rotation.y = Math.PI / 4;
-      roofLower.position.y = 6.3;
-      roofLower.castShadow = true;
-
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(2.8, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: '#14b8a6', roughness: 0.45 })
-      );
-      dome.position.y = 7.1;
-      dome.castShadow = true;
-
-      const minaret = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 11.5, 1.8),
-        new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.7 })
-      );
-      minaret.position.set(7.2, 5.75, 5.2);
-      minaret.castShadow = true;
-
-      const door = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 3.2, 0.3),
-        new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.8 })
-      );
-      door.position.set(0, 1.6, zone.size.depth / 2 + 0.05);
-
-      group.add(wall, roofLower, dome, minaret, door);
-    } else if (zone.id === 'kantor') {
+      group.add(grass);
+    } else {
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(zone.size.width, zone.size.height, zone.size.depth),
-        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 })
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
       );
       body.position.y = zone.size.height / 2;
       body.castShadow = true;
       body.receiveShadow = true;
-
-      for (let floor = 0; floor < 3; floor++) {
-        const glassBand = new THREE.Mesh(
-          new THREE.BoxGeometry(zone.size.width + 0.2, 1.8, zone.size.depth - 2),
-          this.windowGlowMat
-        );
-        glassBand.position.y = 2.4 + floor * 3.4;
-        group.add(glassBand);
-      }
-
-      const solar = new THREE.Mesh(
-        new THREE.BoxGeometry(8, 0.3, 10),
-        new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.35, metalness: 0.4 })
-      );
-      solar.position.set(0, zone.size.height + 0.25, 0);
-      solar.rotation.z = 0.08;
-      group.add(body, solar);
-    } else if (zone.id === 'warung') {
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width, zone.size.height, zone.size.depth),
-        new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.8 })
-      );
-      body.position.y = zone.size.height / 2;
-      body.castShadow = true;
-      body.receiveShadow = true;
-
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(10.2, 2.5, 4),
-        new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.7 })
-      );
-      roof.rotation.y = Math.PI / 4;
-      roof.position.y = zone.size.height + 1.25;
-      roof.castShadow = true;
-
-      const awning = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 0.2, 9),
-        new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.75 })
-      );
-      awning.position.set(zone.size.width / 2 + 1.4, 2.9, 0);
-      awning.rotation.z = -0.15;
-      awning.castShadow = true;
-
-      group.add(body, roof, awning);
-    } else if (zone.id === 'kos') {
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width, zone.size.height, zone.size.depth),
-        new THREE.MeshStandardMaterial({ color: '#ede9fe', roughness: 0.75 })
-      );
-      body.position.y = zone.size.height / 2;
-      body.castShadow = true;
-      body.receiveShadow = true;
-
-      const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width + 1, 0.8, zone.size.depth + 1),
-        new THREE.MeshStandardMaterial({ color: '#6d28d9', roughness: 0.65 })
-      );
-      roof.position.y = zone.size.height + 0.4;
-      roof.castShadow = true;
-
-      const windowRow = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.size.width - 2.4, 5.5, zone.size.depth + 0.16),
-        this.windowGlowMat
-      );
-      windowRow.position.y = 5.4;
-
-      group.add(body, roof, windowRow);
+      group.add(body);
     }
 
     this.greyboxGroup.add(group);
@@ -371,13 +295,11 @@ export class WorldScene {
     trunkGeo.translate(0, 1.0, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, TREE_POSITIONS.length);
-    trunks.castShadow = true;
 
     const canopyGeo = new THREE.ConeGeometry(1.65, 3.3, 7);
     canopyGeo.translate(0, 3.2, 0);
     const canopyMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 });
     const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, TREE_POSITIONS.length);
-    canopies.castShadow = true;
 
     const dummy = new THREE.Object3D();
     TREE_POSITIONS.forEach(([x, z], idx) => {
@@ -389,24 +311,6 @@ export class WorldScene {
       canopies.setMatrixAt(idx, dummy.matrix);
     });
     this.greyboxGroup.add(trunks, canopies);
-
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.12, 4.2, 6);
-    poleGeo.translate(0, 2.1, 0);
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 });
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, LAMP_PLACEMENTS.length);
-
-    const headGeo = new THREE.BoxGeometry(0.55, 0.2, 0.55);
-    headGeo.translate(0, 4.25, 0);
-    const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, LAMP_PLACEMENTS.length);
-
-    LAMP_PLACEMENTS.forEach(([x, z], idx) => {
-      dummy.position.set(x, 0, z);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      poles.setMatrixAt(idx, dummy.matrix);
-      heads.setMatrixAt(idx, dummy.matrix);
-    });
-    this.greyboxGroup.add(poles, heads);
   }
 
   private disposeGroupResources(group: THREE.Group): void {
@@ -452,6 +356,71 @@ export class WorldScene {
     });
   }
 
+  private createSignalMaterialsFromTemplate(template: THREE.Object3D): TrafficSignalMats {
+    const result: TrafficSignalMats = { red: null, yellow: null, green: null };
+    template.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+        if (m.name.startsWith('MAT_Traffic_Red') && !result.red) {
+          result.red = m.clone();
+          result.red.emissive.set('#ef4444');
+        } else if (m.name.startsWith('MAT_Traffic_Yellow') && !result.yellow) {
+          result.yellow = m.clone();
+          result.yellow.emissive.set('#f59e0b');
+        } else if (m.name.startsWith('MAT_Traffic_Green') && !result.green) {
+          result.green = m.clone();
+          result.green.emissive.set('#22c55e');
+        }
+      }
+    });
+    return result;
+  }
+
+  private applySignalMaterials(obj: THREE.Object3D, mats: TrafficSignalMats): void {
+    obj.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const swap = (m: THREE.Material): THREE.Material => {
+        if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+        if (m.name.startsWith('MAT_Traffic_Red') && mats.red) return mats.red;
+        if (m.name.startsWith('MAT_Traffic_Yellow') && mats.yellow) return mats.yellow;
+        if (m.name.startsWith('MAT_Traffic_Green') && mats.green) return mats.green;
+        return m;
+      };
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map(swap);
+      } else if (child.material) {
+        child.material = swap(child.material);
+      }
+    });
+  }
+
+  private createSignLabelMesh(text: string): THREE.Mesh {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#0f764a';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, 248, 56);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 33, 232);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.signTextures.push(tex);
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    this.signMaterials.push(mat);
+    return new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.28), mat);
+  }
+
   applyLoadedAssets(assets: LoadedWorldAssets): void {
     if (this.greyboxGroup.parent) {
       this.scene.remove(this.greyboxGroup);
@@ -463,18 +432,21 @@ export class WorldScene {
       this.scene.remove(this.assetsGroup);
       this.assetsGroup.clear();
     }
+    for (const t of this.signTextures) t.dispose();
+    this.signTextures.length = 0;
+    for (const m of this.signMaterials) m.dispose();
+    this.signMaterials.length = 0;
 
     this.glowMaterials.clear();
     const root = new THREE.Group();
 
-    // 1. 4 Bangunan Landmark Distrik 1
+    // 1. 4 Bangunan Hero Distrik 1 (Foodcourt terbuka menggantikan Warung)
     const buildingPlacements: Array<[THREE.Group, number, number, number]> = [
       [assets.masjid, 0, -30, 0],
-      [assets.kantor, 30, -2, -Math.PI / 2],
-      [assets.warung, -28, -2, Math.PI / 2],
-      [assets.kos, 0, 30, Math.PI]
+      [assets.kos, 0, 30, Math.PI],
+      [assets.warung, -31, 0, Math.PI / 2],
+      [assets.kantor, 30, 0, -Math.PI / 2]
     ];
-
     for (const [template, x, z, rotY] of buildingPlacements) {
       const node = template.clone(true);
       node.position.set(x, 0, z);
@@ -483,10 +455,11 @@ export class WorldScene {
       root.add(node);
     }
 
-    // 2. Modular Road Kit (setiap node di-reset posisi showcase-nya)
+    // 2. Ring Road Mengelilingi Alun-Alun + 8 Boulevard Terusan
     const plazaTileTpl = assets.roadKit.getObjectByName('Plaza_Paving_Tile');
     const roadCrosswalkTpl = assets.roadKit.getObjectByName('Road_Crosswalk');
     const roadStraightTpl = assets.roadKit.getObjectByName('Road_Straight');
+    const roadIntersectTpl = assets.roadKit.getObjectByName('Road_Intersection');
     const sidewalkTileTpl = assets.roadKit.getObjectByName('Sidewalk_Eco_Tile');
 
     const placeRoadPiece = (
@@ -506,6 +479,7 @@ export class WorldScene {
       root.add(clone);
     };
 
+    // Plaza Alun-Alun 5x5 ([-10..10] x [-10..10])
     const plazaGrid = [-8, -4, 0, 4, 8];
     for (const gx of plazaGrid) {
       for (const gz of plazaGrid) {
@@ -513,35 +487,128 @@ export class WorldScene {
       }
     }
 
-    // Pad gazebo menyatu ke sudut Alun-Alun tanpa tile sudut mengambang
-    placeRoadPiece(plazaTileTpl, -11.5, 11.5, 0, 1.15, 1.15);
-    placeRoadPiece(plazaTileTpl, 11.5, -11.5, 0, 1.15, 1.15);
-
-    // Jalan Utara-Selatan (x = 0, berhenti rapi di ±18)
-    placeRoadPiece(roadCrosswalkTpl, 0, -12, 0);
-    placeRoadPiece(roadCrosswalkTpl, 0, 12, 0);
-    for (const nz of [-16, 16, -40, -44, -48, 40, 44, 48]) {
-      placeRoadPiece(roadStraightTpl, 0, nz, 0);
+    // 4 Persimpangan Sudut Ring Road
+    for (const ix of [-14, 14]) {
+      for (const iz of [-14, 14]) {
+        placeRoadPiece(roadIntersectTpl, ix, iz, 0);
+      }
     }
 
-    // Jalan Timur-Barat (z = 0, berhenti rapi di ±18)
-    placeRoadPiece(roadCrosswalkTpl, -12, 0, Math.PI / 2);
-    placeRoadPiece(roadCrosswalkTpl, 12, 0, Math.PI / 2);
-    for (const ex of [-16, 16, -40, -44, -48, 40, 44, 48]) {
-      placeRoadPiece(roadStraightTpl, ex, 0, Math.PI / 2);
+    // Sisi Ring Road Utara & Selatan (z = ±14, orientasi Timur-Barat)
+    for (const rz of [-14, 14]) {
+      placeRoadPiece(roadCrosswalkTpl, 0, rz, Math.PI / 2);
+      for (const rx of [-8, -4, 4, 8]) {
+        placeRoadPiece(roadStraightTpl, rx, rz, Math.PI / 2);
+      }
     }
 
-    // Pelataran depan 4 bangunan (flush dari ujung jalan ±18 ke tangga bangunan)
-    for (const mx of [-4, 0, 4]) {
-      placeRoadPiece(sidewalkTileTpl, mx, -20.5, 0, 1, 1.25);
-      placeRoadPiece(sidewalkTileTpl, mx, 21.0, 0, 1, 1.5);
-    }
-    for (const wz of [-6, -2, 2]) {
-      placeRoadPiece(sidewalkTileTpl, -20.0, wz, Math.PI / 2, 1, 1);
-      placeRoadPiece(sidewalkTileTpl, 20.5, wz, -Math.PI / 2, 1, 1.25);
+    // Sisi Ring Road Barat & Timur (x = ±14, orientasi Utara-Selatan)
+    for (const rx of [-14, 14]) {
+      placeRoadPiece(roadCrosswalkTpl, rx, 0, 0);
+      for (const rz of [-8, -4, 4, 8]) {
+        placeRoadPiece(roadStraightTpl, rx, rz, 0);
+      }
     }
 
-    // 3. Alun-Alun & Environmental Props
+    // 8 Boulevard Terusan (Zero Jalan Menembus Bangunan)
+    const extCoords = [-48, -44, -40, -36, -32, -28, -24, -20, 20, 24, 28, 32, 36, 40, 44, 48];
+    for (const rx of [-14, 14]) {
+      for (const ez of extCoords) {
+        const isCw = ez === -28 || ez === 22;
+        placeRoadPiece(isCw ? roadCrosswalkTpl : roadStraightTpl, rx, ez, 0);
+      }
+    }
+    for (const rz of [-14, 14]) {
+      for (const ex of extCoords) {
+        const isCw = Math.abs(ex) === 28;
+        placeRoadPiece(isCw ? roadCrosswalkTpl : roadStraightTpl, ex, rz, Math.PI / 2);
+      }
+    }
+
+    // 3. Parkir Pinggir Jalan (Road_Parking_Bay) + Trotoar Akses Tanpa Overlap
+    const parkingLotTpl = assets.parkingKit.getObjectByName('Parking_Lot_Eco');
+    const parkingBayTpl = assets.parkingKit.getObjectByName('Road_Parking_Bay');
+    const carMintTpl = assets.parkingKit.getObjectByName('Car_Eco_Mint');
+    const carAmberTpl = assets.parkingKit.getObjectByName('Car_Eco_Amber');
+    const carSkyTpl = assets.parkingKit.getObjectByName('Car_Eco_Sky');
+    const scooterTpl = assets.parkingKit.getObjectByName('Scooter_Eco');
+
+    const bayPlacements: ReadonlyArray<readonly [number, number, number]> = [
+      [-19.25, 6.0, Math.PI],
+      [-19.25, -6.0, Math.PI],
+      [19.25, 6.0, 0],
+      [19.25, -6.0, 0],
+      [-6.0, -19.25, Math.PI / 2],
+      [6.0, -19.25, Math.PI / 2],
+      [-6.0, 19.25, -Math.PI / 2],
+      [6.0, 19.25, -Math.PI / 2],
+      [19.25, -22.0, 0],
+      [19.25, -34.0, 0]
+    ];
+    for (const [bx, bz, brot] of bayPlacements) {
+      if (!parkingBayTpl) continue;
+      const bay = parkingBayTpl.clone(true);
+      bay.position.set(bx, 0, bz);
+      bay.rotation.set(0, brot, 0);
+      this.prepareNode(bay, true, true);
+      root.add(bay);
+    }
+
+    // Pelataran tengah sejajar crosswalk + pelataran sayap di belakang bay parkir
+    placeRoadPiece(sidewalkTileTpl, 0, -20.5, Math.PI / 2, 1.25, 1);
+    for (const ox of [-8, -4, 4, 8]) {
+      placeRoadPiece(sidewalkTileTpl, ox, -21.75, Math.PI / 2, 0.625, 1);
+    }
+    placeRoadPiece(sidewalkTileTpl, 0, 21.0, -Math.PI / 2, 1.5, 1);
+    for (const ox of [-8, -4, 4, 8]) {
+      placeRoadPiece(sidewalkTileTpl, ox, 22.25, -Math.PI / 2, 0.875, 1);
+    }
+    placeRoadPiece(sidewalkTileTpl, -21.0, 0, Math.PI, 1.5, 1);
+    for (const oz of [-8, -4, 4, 8]) {
+      placeRoadPiece(sidewalkTileTpl, -22.25, oz, Math.PI, 0.875, 1);
+    }
+    placeRoadPiece(sidewalkTileTpl, 20.6, 0, 0, 1.3, 1);
+    for (const oz of [-8, -4, 4, 8]) {
+      placeRoadPiece(sidewalkTileTpl, 21.85, oz, 0, 0.675, 1);
+    }
+
+    // 4. Lahan Parkir Khusus SW (-30, +30) & Kendaraan Demo
+    if (parkingLotTpl) {
+      const lot = parkingLotTpl.clone(true);
+      lot.position.set(-30, 0, 30);
+      lot.rotation.set(0, 0, 0);
+      this.prepareNode(lot, true, true);
+      root.add(lot);
+    }
+
+    const placeVehicle = (
+      tpl: THREE.Object3D | undefined,
+      x: number,
+      y: number,
+      z: number,
+      rotY: number
+    ): void => {
+      if (!tpl) return;
+      const v = tpl.clone(true);
+      v.position.set(x, y, z);
+      v.rotation.set(0, rotY, 0);
+      this.prepareNode(v, true, true);
+      root.add(v);
+    };
+
+    placeVehicle(carMintTpl, -36.0, 0.06, 36.1, 0);
+    placeVehicle(carAmberTpl, -30.4, 0.06, 36.1, Math.PI);
+    placeVehicle(carSkyTpl, -33.2, 0.06, 23.9, Math.PI);
+    for (const sx of [-27.2, -26.0, -24.8, -23.6]) {
+      placeVehicle(scooterTpl, sx, 0.06, 23.8, Math.PI);
+    }
+    placeVehicle(carAmberTpl, -19.25, 0.045, -4.0, Math.PI);
+    placeVehicle(carMintTpl, -19.25, 0.045, 8.0, 0);
+    placeVehicle(carSkyTpl, 19.25, 0.045, -8.0, Math.PI);
+    placeVehicle(carMintTpl, 4.0, 0.045, -19.25, Math.PI / 2);
+    placeVehicle(carAmberTpl, -8.0, 0.045, 19.25, -Math.PI / 2);
+
+    // 5. Properti Alun-Alun + 2 Pocket Park Sudut + Pohon + Lampu Surya
     const monumentTpl = assets.alunAlunProps.getObjectByName('Monumen_Eco');
     const gazeboTpl = assets.alunAlunProps.getObjectByName('Gazebo_Eco');
     const benchTpl = assets.alunAlunProps.getObjectByName('Bench_Eco');
@@ -566,22 +633,37 @@ export class WorldScene {
     };
 
     placeProp(monumentTpl, 0, 0, 0);
-    placeProp(gazeboTpl, -11.5, 11.5, 0);
-    placeProp(gazeboTpl, 11.5, -11.5, Math.PI / 2);
+    placeProp(gazeboTpl, -7.4, 7.4, 0);
+    placeProp(gazeboTpl, 7.4, -7.4, Math.PI / 2);
 
     const benchSpots: ReadonlyArray<readonly [number, number, number]> = [
-      [-4.8, -4.8, Math.PI / 4],
-      [4.8, -4.8, -Math.PI / 4],
-      [-4.8, 4.8, (3 * Math.PI) / 4],
-      [4.8, 4.8, (-3 * Math.PI) / 4]
+      [-4.2, -4.2, (-3 * Math.PI) / 4],
+      [4.2, -4.2, (3 * Math.PI) / 4],
+      [-4.2, 4.2, -Math.PI / 4],
+      [4.2, 4.2, Math.PI / 4]
     ];
     for (const [bx, bz, rotY] of benchSpots) {
       placeProp(benchTpl, bx, bz, rotY);
     }
 
+    // 2 Pocket Park NW (-30, -30) & SE (30, 30)
+    for (const [px, pz] of [
+      [-30, -30],
+      [30, 30]
+    ] as const) {
+      for (const gx of [-4, 0, 4]) {
+        for (const gz of [-4, 0, 4]) {
+          placeRoadPiece(plazaTileTpl, px + gx, pz + gz, 0);
+        }
+      }
+      placeProp(gazeboTpl, px, pz, Math.PI / 4);
+      placeProp(benchTpl, px - 4.2, pz - 4.2, (-3 * Math.PI) / 4);
+      placeProp(benchTpl, px + 4.2, pz + 4.2, Math.PI / 4);
+    }
+
     TREE_POSITIONS.forEach(([tx, tz], idx) => {
-      const scale = 0.85 + ((idx * 17) % 35) / 100;
-      const yaw = (idx * 1.1) % (Math.PI * 2);
+      const scale = 0.88 + ((idx * 13) % 28) / 100;
+      const yaw = (idx * 1.15) % (Math.PI * 2);
       placeProp(idx % 2 === 0 ? treeATpl : treeBTpl, tx, tz, yaw, scale);
     });
 
@@ -589,8 +671,98 @@ export class WorldScene {
       placeProp(lampTpl, lx, lz, rotY);
     }
 
+    // 6. 8 Lampu Merah Animasi di 4 Persimpangan Sudut Ring Road
+    const trafficPoleTpl = assets.trafficKit.getObjectByName('Traffic_Light_Pole');
+    if (trafficPoleTpl) {
+      this.signalGroupA = this.createSignalMaterialsFromTemplate(trafficPoleTpl);
+      this.signalGroupB = this.createSignalMaterialsFromTemplate(trafficPoleTpl);
+      this.lastTrafficBucket = -1;
+
+      const trafficConfigs: ReadonlyArray<readonly [number, number, number, 'A' | 'B']> = [
+        [9.7, -9.7, 0, 'A'],
+        [-9.7, 9.7, Math.PI, 'A'],
+        [18.4, 18.4, Math.PI, 'A'],
+        [-18.4, -18.4, 0, 'A'],
+        [-9.7, -9.7, Math.PI / 2, 'B'],
+        [9.7, 9.7, -Math.PI / 2, 'B'],
+        [18.4, -18.4, -Math.PI / 2, 'B'],
+        [-18.4, 18.4, Math.PI / 2, 'B']
+      ];
+      for (const [tx, tz, rotY, grp] of trafficConfigs) {
+        const pole = trafficPoleTpl.clone(true);
+        pole.position.set(tx, 0, tz);
+        pole.rotation.set(0, rotY, 0);
+        this.applySignalMaterials(pole, grp === 'A' ? this.signalGroupA : this.signalGroupB);
+        this.prepareNode(pole, true, true);
+        root.add(pole);
+      }
+    }
+
+    // 7. 5 Rambu Petunjuk Arah Jalan Indonesia (Bilah Hijau-Putih + Label Terbaca)
+    const signPostTpl = assets.trafficKit.getObjectByName('Street_Sign_Post');
+    if (signPostTpl) {
+      const signConfigs: ReadonlyArray<readonly [number, number, number, string, string]> = [
+        [-3.2, -9.4, 0, '↑ MASJID', '→ KANTOR ECO'],
+        [3.2, 9.4, Math.PI, '↓ KOS HIJAU', '← FOODCOURT'],
+        [-9.4, 3.2, Math.PI / 2, '← FOODCOURT', '↓ PARKIR ECO (P)'],
+        [9.4, -3.2, -Math.PI / 2, '→ KANTOR ECO', '↑ ALUN-ALUN'],
+        [-18.6, 25.4, Math.PI / 2, '← PARKIR ECO (P)', '↑ FOODCOURT']
+      ];
+      for (const [sx, sz, rotY, topLabel, bottomLabel] of signConfigs) {
+        const signObj = signPostTpl.clone(true);
+        signObj.position.set(sx, 0, sz);
+        signObj.rotation.set(0, rotY, 0);
+        this.prepareNode(signObj, true, true);
+
+        // Label bilah atas (lokal +X di y = 3.05, hadap depan +Z dan belakang -Z)
+        const topFront = this.createSignLabelMesh(topLabel);
+        topFront.position.set(0.45, 3.05, 0.052);
+        const topBack = this.createSignLabelMesh(topLabel);
+        topBack.position.set(0.45, 3.05, -0.052);
+        topBack.rotation.y = Math.PI;
+
+        // Label bilah bawah (lokal +Z di y = 2.55, hadap +X dan -X)
+        const botRight = this.createSignLabelMesh(bottomLabel);
+        botRight.position.set(0.052, 2.55, 0.45);
+        botRight.rotation.y = Math.PI / 2;
+        const botLeft = this.createSignLabelMesh(bottomLabel);
+        botLeft.position.set(-0.052, 2.55, 0.45);
+        botLeft.rotation.y = -Math.PI / 2;
+
+        signObj.add(topFront, topBack, botRight, botLeft);
+        root.add(signObj);
+      }
+    }
+
     this.assetsGroup = root;
     this.scene.add(root);
+  }
+
+  updateTrafficLights(serverNowMs: number): void {
+    const cycleSec = ((serverNowMs / 1000) % 16 + 16) % 16;
+    const bucket = cycleSec < 6 ? 0 : cycleSec < 8 ? 1 : cycleSec < 14 ? 2 : 3;
+    if (bucket === this.lastTrafficBucket) return;
+    this.lastTrafficBucket = bucket;
+
+    const setState = (grp: TrafficSignalMats, phase: 'G' | 'Y' | 'R'): void => {
+      if (grp.green) grp.green.emissiveIntensity = phase === 'G' ? 2.6 : 0.08;
+      if (grp.yellow) grp.yellow.emissiveIntensity = phase === 'Y' ? 2.6 : 0.08;
+      if (grp.red) grp.red.emissiveIntensity = phase === 'R' ? 2.6 : 0.08;
+    };
+
+    if (bucket === 0) {
+      setState(this.signalGroupA, 'G');
+      setState(this.signalGroupB, 'R');
+    } else if (bucket === 1) {
+      setState(this.signalGroupA, 'Y');
+      setState(this.signalGroupB, 'R');
+    } else if (bucket === 2) {
+      setState(this.signalGroupA, 'R');
+      setState(this.signalGroupB, 'G');
+    } else {
+      setState(this.signalGroupA, 'R');
+      setState(this.signalGroupB, 'Y');
+    }
   }
 
   updateDayNight(gameTime: GameTimeSnapshot, playerPos: THREE.Vector3): void {

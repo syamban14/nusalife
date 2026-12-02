@@ -38,7 +38,7 @@ export const DISTRICT_1_ZONES: ReadonlyArray<ZoneDefinition> = [
     id: 'kantor',
     name: 'Kantor & Coworking Eco',
     description: 'Pusat kerja warga untuk memperoleh penghasilan harian.',
-    center: { x: 30, z: -2 },
+    center: { x: 30, z: 0 },
     size: { width: 14, depth: 18, height: 12 },
     accentColor: '#2563eb',
     hasBuildingCollider: true,
@@ -46,12 +46,12 @@ export const DISTRICT_1_ZONES: ReadonlyArray<ZoneDefinition> = [
   },
   {
     id: 'warung',
-    name: 'Warung & Kafe Nusantara',
-    description: 'Tempat membeli makan, minum, dan bersantai bersama warga.',
-    center: { x: -28, z: -2 },
-    size: { width: 14, depth: 12, height: 5 },
+    name: 'Foodcourt Nusantara',
+    description: 'Foodcourt terbuka untuk membeli makan, minum, dan bersantai bersama warga.',
+    center: { x: -31, z: 0 },
+    size: { width: 13.5, depth: 16, height: 6 },
     accentColor: '#d97706',
-    hasBuildingCollider: true,
+    hasBuildingCollider: false,
     interactRadius: 11
   },
   {
@@ -69,7 +69,7 @@ export const DISTRICT_1_ZONES: ReadonlyArray<ZoneDefinition> = [
 export const DEFAULT_SPAWN = {
   x: 0,
   y: 0,
-  z: 10,
+  z: 8,
   yaw: Math.PI
 };
 
@@ -82,8 +82,9 @@ export function detectZone(x: number, z: number): ZoneId {
   for (const zone of DISTRICT_1_ZONES) {
     const dx = Math.abs(x - zone.center.x);
     const dz = Math.abs(z - zone.center.z);
-    const halfW = zone.size.width / 2 + (zone.hasBuildingCollider ? 5 : 0);
-    const halfD = zone.size.depth / 2 + (zone.hasBuildingCollider ? 5 : 0);
+    const pad = zone.id === 'alun-alun' ? 0 : zone.id === 'warung' ? 3.5 : 5;
+    const halfW = zone.size.width / 2 + pad;
+    const halfD = zone.size.depth / 2 + pad;
     if (dx <= halfW && dz <= halfD) {
       return zone.id;
     }

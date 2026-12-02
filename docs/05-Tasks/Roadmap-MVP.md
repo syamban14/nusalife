@@ -35,10 +35,12 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
   - [x] Alun-Alun & Taman Eco (`alun_alun_props.glb`, `18.8 KB`, `~770 tris`: `Monumen_Eco`, `Gazebo_Eco`, `Bench_Eco`, `Tree_Tropical_A/B`, `Solar_Lamp`)
   - [x] Masjid / Mushola Modern Nusantara (`masjid_nusantara.glb`, `13.6 KB`, `~916 tris`)
   - [x] Kantor / Coworking Space (`kantor_eco.glb`, `10.4 KB`, `~828 tris`)
-  - [x] Warung / Kafe Modern (`warung_kafe.glb`, `9.7 KB`, `~464 tris`)
+  - [x] Foodcourt Nusantara Terbuka (`warung_kafe.glb`, `16.7 KB`, `~1388 tris` — walkable dengan 3 tenant kuliner & 6 meja makan)
   - [x] Kos / Apartemen (`kos_hijau.glb`, `9.9 KB`, `~596 tris`)
-  - [x] Modular Road & Plaza Kit (`road_kit.glb`, `12.2 KB`, `~544 tris`)
-- [x] Ekspor 7 file `.glb` terkompresi Draco (`106.8 KB` total, jauh di bawah target `< 2 MB`) dengan self-hosted decoder `/draco/` dan integrasi penuh ke client Three.js (`AssetLoader.ts`, `WorldScene.ts`, `AvatarMesh.ts`, `NpcManager.ts`).
+  - [x] Modular Road & Ring Road Kit (`road_kit.glb`, `12.2 KB`, `~544 tris`)
+  - [x] Lahan Parkir Eco, Parkir Pinggir Jalan & Kendaraan (`parking_and_vehicles.glb`, `29.9 KB`, `~1324 tris`)
+  - [x] Lampu Merah Animasi & Rambu Petunjuk Jalan (`traffic_and_signs.glb`, `10.2 KB`, `~316 tris`)
+- [x] Ekspor 9 file `.glb` terkompresi Draco (`153.9 KB` total, jauh di bawah target `< 2 MB`) dengan self-hosted decoder `/draco/` dan integrasi penuh ke client Three.js (`AssetLoader.ts`, `WorldScene.ts`, `AvatarMesh.ts`, `NpcManager.ts`).
 
 ## Milestone 4 — Core Gameplay Loop (5 Needs, Ekonomi, & NPC) (Selesai)
 - [x] Implementasi server-authoritative 5 Needs (`Lapar`, `Haus`, `Energi`, `Spiritual/Ibadah`, `Mood`) + HUD indikator.

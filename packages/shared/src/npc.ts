@@ -49,7 +49,7 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     id: 'npc-siti',
     name: 'Mbak Siti',
     role: 'penjaga-warung',
-    roleLabel: 'Penjaga Warung Nusantara',
+    roleLabel: 'Penjaga Tenant Foodcourt',
     homeZone: 'warung',
     avatar: {
       skinColor: '#d99b78',
@@ -62,16 +62,16 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 1.8,
     pauseMs: 4000,
     waypoints: [
-      { x: -18.5, z: -2.0, yaw: Math.PI / 2 },
-      { x: -18.5, z: 1.5, yaw: Math.PI / 2 },
-      { x: -17.5, z: -4.0, yaw: Math.PI / 2 }
+      { x: -32.2, z: -2.0, yaw: Math.PI / 2 },
+      { x: -32.2, z: 2.5, yaw: Math.PI / 2 },
+      { x: -29.5, z: 0.0, yaw: Math.PI / 2 }
     ]
   },
   {
     id: 'npc-eko',
     name: 'Mas Eko',
     role: 'penjaga-warung',
-    roleLabel: 'Barista Kafe Eco',
+    roleLabel: 'Barista Kopi Foodcourt',
     homeZone: 'warung',
     avatar: {
       skinColor: '#c98863',
@@ -84,9 +84,9 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.0,
     pauseMs: 3200,
     waypoints: [
-      { x: -17.5, z: -0.5, yaw: -Math.PI / 2 },
-      { x: -16.5, z: -3.5, yaw: 0 },
-      { x: -18.0, z: 2.5, yaw: Math.PI / 2 }
+      { x: -31.8, z: 4.5, yaw: Math.PI / 2 },
+      { x: -27.2, z: 2.0, yaw: -Math.PI / 2 },
+      { x: -27.2, z: -3.5, yaw: 0 }
     ]
   },
   {
@@ -106,11 +106,11 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.1,
     pauseMs: 3500,
     waypoints: [
-      { x: -2.5, z: -19.0, yaw: 0 },
-      { x: 2.5, z: -19.0, yaw: Math.PI },
-      { x: 0, z: -17.0, yaw: 0 }
+      { x: -2.5, z: -21.8, yaw: 0 },
+      { x: 2.5, z: -21.8, yaw: 0 },
+      { x: 0, z: -20.8, yaw: 0 }
     ],
-    prayerSpot: { x: -2.0, z: -20.5, yaw: Math.PI }
+    prayerSpot: { x: -2.0, z: -22.2, yaw: Math.PI }
   },
   {
     id: 'npc-aisyah',
@@ -129,11 +129,11 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.2,
     pauseMs: 3000,
     waypoints: [
-      { x: 2.0, z: -18.5, yaw: -Math.PI / 2 },
-      { x: 6.0, z: -16.5, yaw: 0 },
-      { x: -3.0, z: -17.5, yaw: Math.PI / 2 }
+      { x: 3.0, z: -21.5, yaw: -Math.PI / 2 },
+      { x: 7.0, z: -21.8, yaw: 0 },
+      { x: -3.5, z: -21.8, yaw: Math.PI / 2 }
     ],
-    prayerSpot: { x: 2.0, z: -20.5, yaw: Math.PI }
+    prayerSpot: { x: 2.0, z: -22.2, yaw: Math.PI }
   },
   {
     id: 'npc-farhan',
@@ -152,12 +152,12 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.6,
     pauseMs: 2500,
     waypoints: [
-      { x: -4.5, z: -17.0 },
-      { x: -4.5, z: -8.0 },
-      { x: 4.5, z: -8.0 },
-      { x: 4.5, z: -17.0 }
+      { x: 0, z: -21.5 },
+      { x: 0, z: -8.5 },
+      { x: 3.5, z: -8.5 },
+      { x: 0, z: -8.5 }
     ],
-    prayerSpot: { x: 0, z: -20.0, yaw: Math.PI }
+    prayerSpot: { x: 0, z: -22.0, yaw: Math.PI }
   },
   {
     id: 'npc-dimas',
@@ -176,10 +176,9 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.5,
     pauseMs: 2800,
     waypoints: [
-      { x: 20.0, z: -6.0 },
-      { x: 20.0, z: 3.0 },
-      { x: 14.0, z: 3.0 },
-      { x: 14.0, z: -6.0 }
+      { x: 22.0, z: -5.5 },
+      { x: 22.0, z: 5.5 },
+      { x: 21.2, z: 0.0 }
     ]
   },
   {
@@ -199,10 +198,10 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.4,
     pauseMs: 3000,
     waypoints: [
-      { x: 19.5, z: 2.5 },
-      { x: 19.5, z: -5.5 },
-      { x: 10.0, z: -2.0 },
-      { x: 18.0, z: 5.0 }
+      { x: 21.8, z: 0.0 },
+      { x: 8.5, z: 0.0 },
+      { x: 8.5, z: 3.5 },
+      { x: 8.5, z: 0.0 }
     ]
   },
   {
@@ -222,10 +221,9 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.7,
     pauseMs: 2400,
     waypoints: [
-      { x: 20.5, z: -1.0 },
-      { x: 9.0, z: -1.0 },
-      { x: 9.0, z: 7.0 },
-      { x: 20.5, z: 4.5 }
+      { x: 21.5, z: 4.0 },
+      { x: 21.5, z: -4.0 },
+      { x: 22.4, z: -1.5 }
     ]
   },
   {
@@ -245,10 +243,9 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.3,
     pauseMs: 3000,
     waypoints: [
-      { x: -5.0, z: 20.5 },
-      { x: 4.5, z: 20.5 },
-      { x: 4.5, z: 14.0 },
-      { x: -5.0, z: 14.0 }
+      { x: -5.5, z: 22.2 },
+      { x: 5.5, z: 22.2 },
+      { x: 0.0, z: 21.2 }
     ]
   },
   {
@@ -268,10 +265,10 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.4,
     pauseMs: 2800,
     waypoints: [
-      { x: 3.5, z: 21.0 },
-      { x: -4.0, z: 21.0 },
-      { x: -4.0, z: 12.0 },
-      { x: 6.0, z: 12.0 }
+      { x: 0.0, z: 22.0 },
+      { x: 0.0, z: 8.5 },
+      { x: -3.5, z: 8.5 },
+      { x: 0.0, z: 8.5 }
     ]
   },
   {
@@ -291,10 +288,14 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.2,
     pauseMs: 2600,
     waypoints: [
-      { x: -8.0, z: -8.0 },
-      { x: 8.0, z: -8.0 },
-      { x: 8.0, z: 8.0 },
-      { x: -8.0, z: 8.0 }
+      { x: 0, z: -8.5 },
+      { x: 6.5, z: -2.0 },
+      { x: 8.5, z: 0 },
+      { x: 2.0, z: 6.5 },
+      { x: 0, z: 8.5 },
+      { x: -6.5, z: 2.0 },
+      { x: -8.5, z: 0 },
+      { x: -2.0, z: -6.5 }
     ]
   },
   {
@@ -314,10 +315,14 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.0,
     pauseMs: 3200,
     waypoints: [
-      { x: 8.5, z: 7.5 },
-      { x: -8.5, z: 7.5 },
-      { x: -8.5, z: -7.5 },
-      { x: 8.5, z: -7.5 }
+      { x: 0, z: 8.5 },
+      { x: 2.0, z: 6.5 },
+      { x: 8.5, z: 0 },
+      { x: 6.5, z: -2.0 },
+      { x: 0, z: -8.5 },
+      { x: -2.0, z: -6.5 },
+      { x: -8.5, z: 0 },
+      { x: -6.5, z: 2.0 }
     ]
   },
   {
@@ -337,10 +342,11 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.8,
     pauseMs: 2000,
     waypoints: [
-      { x: -13.0, z: 5.5 },
-      { x: -13.0, z: -5.5 },
-      { x: 13.0, z: -5.5 },
-      { x: 13.0, z: 5.5 }
+      { x: -8.5, z: 0 },
+      { x: -21.5, z: 0 },
+      { x: -26.5, z: 0 },
+      { x: -26.5, z: -3.5 },
+      { x: -21.5, z: 0 }
     ]
   },
   {
@@ -360,10 +366,10 @@ export const DISTRICT_1_NPCS: ReadonlyArray<NpcDefinition> = [
     speed: 2.9,
     pauseMs: 2200,
     waypoints: [
-      { x: 12.5, z: 6.0 },
-      { x: -14.0, z: 6.0 },
-      { x: -14.0, z: -6.0 },
-      { x: 12.5, z: -6.0 }
+      { x: -22.0, z: 4.0 },
+      { x: -22.0, z: 22.0 },
+      { x: -24.5, z: 30.0 },
+      { x: -22.0, z: 22.0 }
     ]
   }
 ];

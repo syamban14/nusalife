@@ -45,15 +45,18 @@ Agar NusaLife langsung terbuka cepat di browser (laptop standar maupun HP meneng
 - **Script & Master Blend:**
   - `assets-blender/build_district1_assets.py` → `assets-blender/NusaLife_District1_Assets.blend`
   - `assets-blender/build_avatar_asset.py` → `assets-blender/NusaLife_Avatar_Modular.blend`
+  - `assets-blender/simulate_district1_masterplan.py` & `assets-blender/build_city_additions.py` → Masterplan Ring Road, Foodcourt Terbuka, Parkir Eco, Lampu Merah & Rambu Jalan
 - **Tekstur PBR Atlas (`256×256`):** `nusalife_atlas_color.png` (`2.1 KB`) + `nusalife_atlas_orm.png` (`2.0 KB`)
-- **Total Ekspor 7 `.glb` (Draco level 6):** **`106.8 KB`** (jauh di bawah anggaran `< 2 MB`):
+- **Total Ekspor 9 `.glb` (Draco level 6):** **`153.9 KB`** (jauh di bawah anggaran `< 2 MB`):
   - `masjid_nusantara.glb` (`13.6 KB`, `~916 tris`)
   - `kantor_eco.glb` (`10.4 KB`, `~828 tris`)
-  - `warung_kafe.glb` (`9.7 KB`, `~464 tris`)
+  - `warung_kafe.glb` (`16.7 KB`, `~1388 tris` — `Foodcourt_Nusantara` terbuka & walkable)
   - `kos_hijau.glb` (`9.9 KB`, `~596 tris`)
   - `alun_alun_props.glb` (`18.8 KB`, `~770 tris`)
   - `road_kit.glb` (`12.2 KB`, `~544 tris` — `Road_Straight`, `Road_Crosswalk`, `Road_Intersection`, `Sidewalk_Eco_Tile`, `Plaza_Paving_Tile`)
+  - `parking_and_vehicles.glb` (`29.9 KB`, `~1324 tris` — `Parking_Lot_Eco`, `Road_Parking_Bay`, 3 `Car_Eco_*`, `Scooter_Eco`)
+  - `traffic_and_signs.glb` (`10.2 KB`, `~316 tris` — `Traffic_Light_Pole` 3-lensa R/Y/G, `Street_Sign_Post`)
   - `avatar_modular.glb` (`32.2 KB`, `~2208 tris` — 8 mesh modular termasuk `Headwear_Hair`, `Headwear_Hijab`, `Headwear_Peci`)
 - **Integrasi Three.js (`apps/client`):**
-  - Decoder Draco self-hosted di `apps/client/public/draco/` (`draco_decoder.wasm`, `draco_wasm_wrapper.js`, `draco_decoder.js`) dan 7 model di `apps/client/public/models/`.
-  - `AssetLoader.ts` memuat seluruh aset secara paralel, lalu `WorldScene.applyLoadedAssets()`, `AvatarMesh.ts`, `NpcManager.refreshMeshes()`, dan `main.ts` mengganti greybox placeholder dengan aset Blender 3D serta menyambungkan `MAT_NusaLife_Glow` ke siklus siang-malam (`updateDayNight`).
+  - Decoder Draco self-hosted di `apps/client/public/draco/` (`draco_decoder.wasm`, `draco_wasm_wrapper.js`, `draco_decoder.js`) dan 9 model di `apps/client/public/models/`.
+  - `AssetLoader.ts` memuat seluruh aset secara paralel, lalu `WorldScene.applyLoadedAssets()`, `updateTrafficLights()`, `AvatarMesh.ts`, `NpcManager.refreshMeshes()`, dan `main.ts` merender Ring Road penuh + Foodcourt terbuka + Parkir Eco + Lampu Merah animasi + Plang Petunjuk Jalan + Pocket Parks.

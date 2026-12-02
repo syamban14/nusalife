@@ -9,6 +9,8 @@ export type ModelKey =
   | 'kos'
   | 'alun_alun_props'
   | 'road_kit'
+  | 'parking_kit'
+  | 'traffic_kit'
   | 'avatar';
 
 export const MODEL_PATHS: Record<ModelKey, string> = {
@@ -18,6 +20,8 @@ export const MODEL_PATHS: Record<ModelKey, string> = {
   kos: '/models/kos_hijau.glb',
   alun_alun_props: '/models/alun_alun_props.glb',
   road_kit: '/models/road_kit.glb',
+  parking_kit: '/models/parking_and_vehicles.glb',
+  traffic_kit: '/models/traffic_and_signs.glb',
   avatar: '/models/avatar_modular.glb'
 };
 
@@ -28,6 +32,8 @@ export interface LoadedWorldAssets {
   kos: THREE.Group;
   alunAlunProps: THREE.Group;
   roadKit: THREE.Group;
+  parkingKit: THREE.Group;
+  trafficKit: THREE.Group;
   avatar: THREE.Group;
 }
 
@@ -72,6 +78,8 @@ export function preloadAllAssets(): Promise<LoadedWorldAssets> {
     'kos',
     'alun_alun_props',
     'road_kit',
+    'parking_kit',
+    'traffic_kit',
     'avatar'
   ];
 
@@ -85,6 +93,8 @@ export function preloadAllAssets(): Promise<LoadedWorldAssets> {
         kos: map.get('kos')!,
         alunAlunProps: map.get('alun_alun_props')!,
         roadKit: map.get('road_kit')!,
+        parkingKit: map.get('parking_kit')!,
+        trafficKit: map.get('traffic_kit')!,
         avatar: map.get('avatar')!
       };
       return cachedWorldAssets;
