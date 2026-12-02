@@ -1,0 +1,16 @@
+node_modules
+dist
+apps/*/dist
+packages/*/dist
+apps/server/data
+.git
+.github
+.obsidian
+docs
+assets-blender
+.DS_Store
+*.db
+*.db-wal
+*.db-shm
+*.blend
+*.blend1

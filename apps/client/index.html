@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>NusaLife — Simulasi Kota Nusantara</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+      <div id="nametags-layer" aria-hidden="true"></div>
+
+      <!-- HUD Saat Bermain -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-card hud-identity">
+            <div class="identity-row">
+              <span class="dot-avatar"></span>
+              <strong id="hud-username">Warga</strong>
+            </div>
+            <div id="hud-zone" class="muted">Alun-Alun Eco Nusantara</div>
+            <div id="hud-balance" class="balance">Rp 50.000</div>
+          </div>
+
+          <div class="hud-card hud-clock">
+            <div class="clock-main">
+              <span id="hud-time">06:00</span>
+              <span id="hud-phase" class="badge">Pagi</span>
+            </div>
+            <div id="hud-prayer" class="muted">Berikutnya: Dzuhur 12:00</div>
+            <div class="clock-actions">
+              <span id="hud-ws-status" class="ws-pill offline">Offline</span>
+              <button id="btn-camera-mode" class="btn-chip" type="button">Kamera: Third-Person</button>
+              <button id="btn-logout" class="btn-chip danger" type="button">Keluar</button>
+            </div>
+          </div>
+
+          <div class="hud-card hud-needs">
+            <div class="needs-header">
+              <span>Kondisi Warga</span>
+              <span id="hud-fps" class="muted">60 FPS</span>
+            </div>
+            <div class="need-bars" id="hud-needs-list">
+              <div class="need-item"><span>Lapar</span><div class="bar"><div id="bar-hunger" style="width:90%"></div></div></div>
+              <div class="need-item"><span>Haus</span><div class="bar"><div id="bar-thirst" style="width:90%"></div></div></div>
+              <div class="need-item"><span>Energi</span><div class="bar"><div id="bar-energy" style="width:95%"></div></div></div>
+              <div class="need-item"><span>Ibadah</span><div class="bar"><div id="bar-spiritual" style="width:85%"></div></div></div>
+              <div class="need-item"><span>Mood</span><div class="bar"><div id="bar-mood" style="width:90%"></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="joystick-zone" aria-label="Joystick Gerak">
+          <div id="joystick-base">
+            <div id="joystick-thumb"></div>
+          </div>
+        </div>
+
+        <div class="hud-hint">
+          WASD / Joystick gerak • Drag kanan / sentuh layar putar kamera • Scroll zoom
+        </div>
+      </div>
+
+      <!-- Modal Autentikasi (Login & Daftar) -->
+      <div id="auth-overlay">
+        <div class="auth-card">
+          <div class="auth-brand">
+            <h1>NusaLife</h1>
+            <p>Kota Smart Eco Nusantara • Browser 3D Roleplay</p>
+          </div>
+
+          <div class="auth-tabs" role="tablist">
+            <button id="tab-login" class="tab-btn active" type="button">Masuk</button>
+            <button id="tab-register" class="tab-btn" type="button">Daftar Warga</button>
+          </div>
+
+          <form id="auth-form">
+            <div id="register-fields" class="hidden">
+              <label>
+                Username
+                <input id="input-username" type="text" placeholder="contoh: budi_nusa" autocomplete="username" />
+              </label>
+              <label>
+                Email
+                <input id="input-email" type="email" placeholder="warga@nusalife.id" autocomplete="email" />
+              </label>
+              <div class="avatar-quick">
+                <label>
+                  Gaya Kepala
+                  <select id="input-headwear">
+                    <option value="hair">Rambut</option>
+                    <option value="hijab">Hijab</option>
+                    <option value="peci">Peci</option>
+                  </select>
+                </label>
+                <label>
+                  Warna Baju
+                  <input id="input-shirt" type="color" value="#0f9d78" />
+                </label>
+              </div>
+            </div>
+
+            <div id="login-fields">
+              <label>
+                Username atau Email
+                <input id="input-identifier" type="text" placeholder="username atau email" autocomplete="username" />
+              </label>
+            </div>
+
+            <label>
+              Password
+              <input id="input-password" type="password" placeholder="minimal 6 karakter" autocomplete="current-password" required />
+            </label>
+
+            <div id="auth-error" class="auth-error hidden"></div>
+            <button id="auth-submit" class="btn-primary" type="submit">Masuk ke Distrik 1</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

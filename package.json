@@ -1,0 +1,15 @@
+{
+  "name": "nusalife-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @nusalife/shared",
+    "build": "npm run build:shared && npm run build -w @nusalife/server && npm run build -w @nusalife/client",
+    "typecheck": "npm run build:shared && npm run typecheck -w @nusalife/server && npm run typecheck -w @nusalife/client",
+    "dev:server": "npm run build:shared && npm run dev -w @nusalife/server",
+    "dev:client": "npm run build:shared && npm run dev -w @nusalife/client"
+  }
+}

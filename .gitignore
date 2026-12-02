@@ -1,0 +1,10 @@
+node_modules/
+dist/
+apps/server/data/
+/.obsidian/
+*.db
+*.db-wal
+*.db-shm
+.env
+.DS_Store
+assets-blender/*.blend1

@@ -1,0 +1,24 @@
+services:
+  nusalife:
+    image: ${IMAGE_NAME:-ghcr.io/syamban14/nusalife:latest}
+    build: .
+    container_name: nusalife-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3002}:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DB_PATH=/data/nusalife.db
+      - JWT_SECRET=${JWT_SECRET:-nusalife-dev-secret-change-in-production}
+    volumes:
+      - nusalife_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  nusalife_data:

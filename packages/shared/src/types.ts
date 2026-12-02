@@ -1,0 +1,104 @@
+import type { ZoneId } from './world.js';
+
+export type HeadwearStyle = 'hair' | 'hijab' | 'peci';
+
+export interface AvatarConfig {
+  skinColor: string;
+  headwear: HeadwearStyle;
+  hairColor: string;
+  shirtColor: string;
+  pantsColor: string;
+  shoeColor: string;
+}
+
+export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
+  skinColor: '#e0ac8b',
+  headwear: 'hair',
+  hairColor: '#1f2937',
+  shirtColor: '#0f9d78',
+  pantsColor: '#334155',
+  shoeColor: '#111827'
+};
+
+export interface PlayerNeeds {
+  hunger: number;
+  thirst: number;
+  energy: number;
+  spiritual: number;
+  mood: number;
+}
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  zone: ZoneId;
+  balance: number;
+  needs: PlayerNeeds;
+}
+
+export interface PublicPlayerInfo {
+  id: number;
+  username: string;
+  avatar: AvatarConfig;
+  state: PlayerState;
+}
+
+export interface RemotePlayerSnapshot {
+  id: number;
+  username: string;
+  avatar: AvatarConfig;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  anim: 'idle' | 'walk';
+}
+
+export type WsClientMessage =
+  | {
+      type: 'ping';
+      clientTimeMs: number;
+    }
+  | {
+      type: 'player:move';
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      anim: 'idle' | 'walk';
+    };
+
+export type WsServerMessage =
+  | {
+      type: 'pong';
+      clientTimeMs: number;
+      serverTimeMs: number;
+    }
+  | {
+      type: 'clock:sync';
+      serverTimeMs: number;
+      worldEpochMs: number;
+    }
+  | {
+      type: 'world:players';
+      players: RemotePlayerSnapshot[];
+    }
+  | {
+      type: 'player:joined';
+      player: RemotePlayerSnapshot;
+    }
+  | {
+      type: 'player:moved';
+      id: number;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      anim: 'idle' | 'walk';
+    }
+  | {
+      type: 'player:left';
+      id: number;
+    };
