@@ -49,6 +49,21 @@ export class NpcManager {
     this.talkingNpcId = npcId;
   }
 
+  refreshMeshes(): void {
+    for (const entry of this.npcs) {
+      const oldPos = entry.mesh.group.position.clone();
+      const oldYaw = entry.mesh.group.rotation.y;
+      this.scene.remove(entry.mesh.group);
+      entry.mesh.dispose();
+
+      const nextMesh = new AvatarMesh(entry.def.avatar);
+      nextMesh.group.position.copy(oldPos);
+      nextMesh.group.rotation.y = oldYaw;
+      this.scene.add(nextMesh.group);
+      entry.mesh = nextMesh;
+    }
+  }
+
   showNpcBubble(npcId: string, text: string, durationMs = 4500): void {
     this.overlay.showBubble(`npc:${npcId}`, text, 'npc', durationMs);
   }
@@ -143,6 +158,7 @@ export class NpcManager {
     this.pendingTimers = [];
     for (const entry of this.npcs) {
       this.scene.remove(entry.mesh.group);
+      entry.mesh.dispose();
       this.overlay.unregister(entry.overlayId);
     }
     this.npcs.length = 0;

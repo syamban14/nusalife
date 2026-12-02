@@ -29,15 +29,16 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
 - [x] Bangun UI kustomisasi avatar & preview 3D di client + simpan ke database.
 - [x] Integrasikan `WebSocket` sync (posisi, rotasi, state animasi 10–15 Hz + interpolasi client), WebSocket Text Chat (`proximity`, `global`, `dm`), **Chat Bubble 3D**, dan **Emote Cepat** (Player ↔ Player).
 
-## Milestone 3 — Aset 3D Distrik 1 Nusantara Modern (Blender + MCP)
-- [ ] Buat 1 base karakter *low-poly* modular & 1–4 PBR Texture Atlas ringan (`< 5 KB`/tekstur).
-- [ ] Model 5 zona Distrik 1 di `/Users/syamban/Documents/games/nusalife/assets-blender/` sesuai grid modular:
-  - [ ] Alun-Alun & Taman Eco
-  - [ ] Masjid / Mushola Modern Nusantara
-  - [ ] Kantor / Coworking Space
-  - [ ] Warung / Kafe Modern
-  - [ ] Kos / Apartemen
-- [ ] Ekspor `.glb` terkompresi (Draco/Meshopt) dengan total muatan awal `< 2 MB` dan render dengan `THREE.InstancedMesh`.
+## Milestone 3 — Aset 3D Distrik 1 Nusantara Modern (Blender + MCP) (Selesai)
+- [x] Buat 1 base karakter *low-poly* modular (`avatar_modular.glb`, `32.2 KB`, `~2208 tris`, 3 varian headwear: `hair`, `hijab`, `peci`) & 1 PBR Texture Atlas ringan (`nusalife_atlas_color.png` `2.1 KB` + `nusalife_atlas_orm.png` `2.0 KB`).
+- [x] Model 5 zona Distrik 1 & Road Kit di `/Users/syamban/Documents/games/nusalife/assets-blender/` sesuai grid modular:
+  - [x] Alun-Alun & Taman Eco (`alun_alun_props.glb`, `18.8 KB`, `~770 tris`: `Monumen_Eco`, `Gazebo_Eco`, `Bench_Eco`, `Tree_Tropical_A/B`, `Solar_Lamp`)
+  - [x] Masjid / Mushola Modern Nusantara (`masjid_nusantara.glb`, `13.6 KB`, `~916 tris`)
+  - [x] Kantor / Coworking Space (`kantor_eco.glb`, `10.4 KB`, `~828 tris`)
+  - [x] Warung / Kafe Modern (`warung_kafe.glb`, `9.7 KB`, `~464 tris`)
+  - [x] Kos / Apartemen (`kos_hijau.glb`, `9.9 KB`, `~596 tris`)
+  - [x] Modular Road & Plaza Kit (`road_kit.glb`, `12.2 KB`, `~544 tris`)
+- [x] Ekspor 7 file `.glb` terkompresi Draco (`106.8 KB` total, jauh di bawah target `< 2 MB`) dengan self-hosted decoder `/draco/` dan integrasi penuh ke client Three.js (`AssetLoader.ts`, `WorldScene.ts`, `AvatarMesh.ts`, `NpcManager.ts`).
 
 ## Milestone 4 — Core Gameplay Loop (5 Needs, Ekonomi, & NPC) (Selesai)
 - [x] Implementasi server-authoritative 5 Needs (`Lapar`, `Haus`, `Energi`, `Spiritual/Ibadah`, `Mood`) + HUD indikator.

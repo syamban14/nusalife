@@ -8,3 +8,5 @@ apps/server/data/
 .env
 .DS_Store
 assets-blender/*.blend1
+assets-blender/*.blend
+assets-blender/renders/

@@ -21,6 +21,7 @@ import {
   type RemotePlayerSnapshot,
   type ZoneId
 } from '@nusalife/shared';
+import { preloadAllAssets } from './game/AssetLoader';
 import { AvatarMesh } from './game/AvatarMesh';
 import { AvatarPreview } from './game/AvatarPreview';
 import { BubbleOverlay } from './game/BubbleOverlay';
@@ -153,6 +154,32 @@ let toastTimerId: number | null = null;
 
 const activityCooldowns = new Map<ActivityId, number>();
 const remotePlayers = new Map<number, RemoteAvatarEntry>();
+
+preloadAllAssets()
+  .then((assets) => {
+    worldScene.applyLoadedAssets(assets);
+    npcManager.refreshMeshes();
+    if (activePlayer) {
+      rebuildLocalAvatar(activePlayer.avatar);
+    }
+    for (const entry of remotePlayers.values()) {
+      const oldPos = entry.mesh.group.position.clone();
+      const oldYaw = entry.mesh.group.rotation.y;
+      worldScene.scene.remove(entry.mesh.group);
+      entry.mesh.dispose();
+      const nextMesh = new AvatarMesh(entry.snapshot.avatar);
+      nextMesh.group.position.copy(oldPos);
+      nextMesh.group.rotation.y = oldYaw;
+      worldScene.scene.add(nextMesh.group);
+      entry.mesh = nextMesh;
+    }
+    if (isAvatarModalOpen && draftAvatar) {
+      avatarPreview.setConfig(draftAvatar);
+    }
+  })
+  .catch((err) => {
+    console.error('Gagal memuat aset 3D Blender, tetap memakai fallback:', err);
+  });
 
 function setAuthMode(mode: 'login' | 'register'): void {
   authMode = mode;

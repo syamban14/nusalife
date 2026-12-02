@@ -5,6 +5,7 @@ import {
   type GameTimeSnapshot,
   type ZoneDefinition
 } from '@nusalife/shared';
+import type { LoadedWorldAssets } from './AssetLoader';
 
 export interface BuildingCollider {
   id: string;
@@ -13,6 +14,36 @@ export interface BuildingCollider {
   minZ: number;
   maxZ: number;
 }
+
+const TREE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
+  [-15, -15],
+  [15, -15],
+  [-15, 15],
+  [15, 15],
+  [-20, -24],
+  [20, -24],
+  [-20, 22],
+  [20, 22],
+  [-38, -16],
+  [-38, 12],
+  [40, -18],
+  [40, 14],
+  [-12, 42],
+  [12, 42],
+  [-14, -42],
+  [14, -42]
+];
+
+const LAMP_PLACEMENTS: ReadonlyArray<readonly [number, number, number]> = [
+  [-5.5, -18, Math.PI / 2],
+  [5.5, -18, -Math.PI / 2],
+  [-5.5, 18, Math.PI / 2],
+  [5.5, 18, -Math.PI / 2],
+  [-18, -5.5, 0],
+  [-18, 5.5, Math.PI],
+  [18, -5.5, 0],
+  [18, 5.5, Math.PI]
+];
 
 export class WorldScene {
   readonly scene = new THREE.Scene();
@@ -25,6 +56,9 @@ export class WorldScene {
   private readonly lampHeadMat: THREE.MeshStandardMaterial;
   private readonly windowGlowMat: THREE.MeshStandardMaterial;
   private readonly colliders: BuildingCollider[] = [];
+  private readonly greyboxGroup = new THREE.Group();
+  private assetsGroup: THREE.Group | null = null;
+  private readonly glowMaterials = new Set<THREE.MeshStandardMaterial>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.camera = new THREE.PerspectiveCamera(
@@ -81,6 +115,7 @@ export class WorldScene {
       metalness: 0.3
     });
 
+    this.scene.add(this.greyboxGroup);
     this.buildGroundAndRoads();
     this.buildDistrictLandmarks();
     this.buildInstancedEcoProps();
@@ -113,7 +148,7 @@ export class WorldScene {
     const roadMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 });
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 });
 
-    // Jalan utama Utara-Selatan & Timur-Barat
+    // Jalan utama Utara-Selatan & Timur-Barat (greybox sebelum Road Kit dimuat)
     const roadNS = new THREE.Mesh(new THREE.BoxGeometry(8, 0.04, groundSize - 10), roadMat);
     roadNS.position.set(0, 0.02, 0);
     roadNS.receiveShadow = true;
@@ -127,7 +162,7 @@ export class WorldScene {
     plazaRing.position.set(0, 0.03, 0);
     plazaRing.receiveShadow = true;
 
-    this.scene.add(roadNS, roadEW, plazaRing);
+    this.greyboxGroup.add(roadNS, roadEW, plazaRing);
   }
 
   private buildDistrictLandmarks(): void {
@@ -163,7 +198,7 @@ export class WorldScene {
           })
         );
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(spot[0], 0.09, spot[1]);
+        ring.position.set(spot[0], 0.11, spot[1]);
         this.scene.add(ring);
       }
     }
@@ -207,7 +242,6 @@ export class WorldScene {
       wall.castShadow = true;
       wall.receiveShadow = true;
 
-      // Atap tajug bertingkat modern + kubah aksen Nusantara
       const roofLower = new THREE.Mesh(
         new THREE.ConeGeometry(10.5, 2.4, 4),
         new THREE.MeshStandardMaterial({ color: '#0f9d78', roughness: 0.6 })
@@ -246,7 +280,6 @@ export class WorldScene {
       body.castShadow = true;
       body.receiveShadow = true;
 
-      // Strip kaca gedung kantor
       for (let floor = 0; floor < 3; floor++) {
         const glassBand = new THREE.Mesh(
           new THREE.BoxGeometry(zone.size.width + 0.2, 1.8, zone.size.depth - 2),
@@ -256,7 +289,6 @@ export class WorldScene {
         group.add(glassBand);
       }
 
-      // Panel surya atap eco
       const solar = new THREE.Mesh(
         new THREE.BoxGeometry(8, 0.3, 10),
         new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.35, metalness: 0.4 })
@@ -315,44 +347,24 @@ export class WorldScene {
       group.add(body, roof, windowRow);
     }
 
-    this.scene.add(group);
+    this.greyboxGroup.add(group);
   }
 
   private buildInstancedEcoProps(): void {
-    // Pohon Eco memakai InstancedMesh (1 draw call batang + 1 draw call tajuk)
-    const treePositions: Array<[number, number]> = [
-      [-15, -15],
-      [15, -15],
-      [-15, 15],
-      [15, 15],
-      [-20, -24],
-      [20, -24],
-      [-20, 22],
-      [20, 22],
-      [-38, -16],
-      [-38, 12],
-      [40, -18],
-      [40, 14],
-      [-12, 42],
-      [12, 42],
-      [-14, -42],
-      [14, -42]
-    ];
-
     const trunkGeo = new THREE.CylinderGeometry(0.24, 0.34, 2.0, 6);
     trunkGeo.translate(0, 1.0, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, TREE_POSITIONS.length);
     trunks.castShadow = true;
 
     const canopyGeo = new THREE.ConeGeometry(1.65, 3.3, 7);
     canopyGeo.translate(0, 3.2, 0);
     const canopyMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 });
-    const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, treePositions.length);
+    const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, TREE_POSITIONS.length);
     canopies.castShadow = true;
 
     const dummy = new THREE.Object3D();
-    treePositions.forEach(([x, z], idx) => {
+    TREE_POSITIONS.forEach(([x, z], idx) => {
       const scale = 0.85 + ((idx * 17) % 35) / 100;
       dummy.position.set(x, 0, z);
       dummy.scale.set(scale, scale, scale);
@@ -360,37 +372,215 @@ export class WorldScene {
       trunks.setMatrixAt(idx, dummy.matrix);
       canopies.setMatrixAt(idx, dummy.matrix);
     });
-    this.scene.add(trunks, canopies);
-
-    // Lampu Jalan Tenaga Surya memakai InstancedMesh
-    const lampPositions: Array<[number, number]> = [
-      [-5.5, -18],
-      [5.5, -18],
-      [-5.5, 18],
-      [5.5, 18],
-      [-18, -5.5],
-      [-18, 5.5],
-      [18, -5.5],
-      [18, 5.5]
-    ];
+    this.greyboxGroup.add(trunks, canopies);
 
     const poleGeo = new THREE.CylinderGeometry(0.08, 0.12, 4.2, 6);
     poleGeo.translate(0, 2.1, 0);
     const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 });
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPositions.length);
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, LAMP_PLACEMENTS.length);
 
     const headGeo = new THREE.BoxGeometry(0.55, 0.2, 0.55);
     headGeo.translate(0, 4.25, 0);
-    const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, lampPositions.length);
+    const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, LAMP_PLACEMENTS.length);
 
-    lampPositions.forEach(([x, z], idx) => {
+    LAMP_PLACEMENTS.forEach(([x, z], idx) => {
       dummy.position.set(x, 0, z);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       poles.setMatrixAt(idx, dummy.matrix);
       heads.setMatrixAt(idx, dummy.matrix);
     });
-    this.scene.add(poles, heads);
+    this.greyboxGroup.add(poles, heads);
+  }
+
+  private disposeGroupResources(group: THREE.Group): void {
+    const geos = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>();
+
+    group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        if (obj.geometry && !geos.has(obj.geometry)) {
+          obj.geometry.dispose();
+          geos.add(obj.geometry);
+        }
+        const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of matList) {
+          if (mat && !mats.has(mat)) {
+            mat.dispose();
+            mats.add(mat);
+          }
+        }
+      }
+    });
+  }
+
+  private prepareNode(
+    obj: THREE.Object3D,
+    castShadow: boolean,
+    receiveShadow: boolean
+  ): void {
+    obj.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = castShadow;
+        child.receiveShadow = receiveShadow;
+        const matList = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of matList) {
+          if (
+            mat instanceof THREE.MeshStandardMaterial &&
+            mat.name.startsWith('MAT_NusaLife_Glow')
+          ) {
+            this.glowMaterials.add(mat);
+          }
+        }
+      }
+    });
+  }
+
+  applyLoadedAssets(assets: LoadedWorldAssets): void {
+    if (this.greyboxGroup.parent) {
+      this.scene.remove(this.greyboxGroup);
+      this.disposeGroupResources(this.greyboxGroup);
+      this.greyboxGroup.clear();
+    }
+
+    if (this.assetsGroup) {
+      this.scene.remove(this.assetsGroup);
+      this.assetsGroup.clear();
+    }
+
+    this.glowMaterials.clear();
+    const root = new THREE.Group();
+
+    // 1. 4 Bangunan Landmark Distrik 1
+    const buildingPlacements: Array<[THREE.Group, number, number, number]> = [
+      [assets.masjid, 0, -30, 0],
+      [assets.kantor, 30, -2, -Math.PI / 2],
+      [assets.warung, -28, -2, Math.PI / 2],
+      [assets.kos, 0, 30, Math.PI]
+    ];
+
+    for (const [template, x, z, rotY] of buildingPlacements) {
+      const node = template.clone(true);
+      node.position.set(x, 0, z);
+      node.rotation.set(0, rotY, 0);
+      this.prepareNode(node, true, true);
+      root.add(node);
+    }
+
+    // 2. Modular Road Kit (setiap node di-reset posisi showcase-nya)
+    const plazaTileTpl = assets.roadKit.getObjectByName('Plaza_Paving_Tile');
+    const roadCrosswalkTpl = assets.roadKit.getObjectByName('Road_Crosswalk');
+    const roadStraightTpl = assets.roadKit.getObjectByName('Road_Straight');
+    const sidewalkTileTpl = assets.roadKit.getObjectByName('Sidewalk_Eco_Tile');
+
+    const placeRoadPiece = (
+      tpl: THREE.Object3D | undefined,
+      x: number,
+      z: number,
+      rotY: number
+    ): void => {
+      if (!tpl) return;
+      const clone = tpl.clone(true);
+      clone.position.set(x, 0, z);
+      clone.rotation.set(0, rotY, 0);
+      this.prepareNode(clone, false, true);
+      root.add(clone);
+    };
+
+    const plazaGrid = [-8, -4, 0, 4, 8];
+    for (const gx of plazaGrid) {
+      for (const gz of plazaGrid) {
+        placeRoadPiece(plazaTileTpl, gx, gz, 0);
+      }
+    }
+
+    // Jalan Utara-Selatan (x = 0)
+    placeRoadPiece(roadCrosswalkTpl, 0, -12, 0);
+    placeRoadPiece(roadCrosswalkTpl, 0, 12, 0);
+    for (const nz of [-16, -20, 16, 20, -40, -44, -48, 40, 44, 48]) {
+      placeRoadPiece(roadStraightTpl, 0, nz, 0);
+    }
+
+    // Jalan Timur-Barat (z = 0)
+    placeRoadPiece(roadCrosswalkTpl, -12, 0, Math.PI / 2);
+    placeRoadPiece(roadCrosswalkTpl, 12, 0, Math.PI / 2);
+    for (const ex of [-16, 16, 20, -40, -44, -48, 40, 44, 48]) {
+      placeRoadPiece(roadStraightTpl, ex, 0, Math.PI / 2);
+    }
+
+    // Trotoar sudut Alun-Alun & pelataran depan 4 bangunan
+    const sidewalkCoords: ReadonlyArray<readonly [number, number]> = [
+      [-12, -12],
+      [12, -12],
+      [-12, 12],
+      [12, 12],
+      [-4, -22],
+      [0, -22],
+      [4, -22],
+      [-4, 22],
+      [0, 22],
+      [4, 22],
+      [-20, -4],
+      [-20, 0],
+      [-20, 4],
+      [22, -4],
+      [22, 0],
+      [22, 4]
+    ];
+    for (const [sx, sz] of sidewalkCoords) {
+      placeRoadPiece(sidewalkTileTpl, sx, sz, 0);
+    }
+
+    // 3. Alun-Alun & Environmental Props
+    const monumentTpl = assets.alunAlunProps.getObjectByName('Monumen_Eco');
+    const gazeboTpl = assets.alunAlunProps.getObjectByName('Gazebo_Eco');
+    const benchTpl = assets.alunAlunProps.getObjectByName('Bench_Eco');
+    const treeATpl = assets.alunAlunProps.getObjectByName('Tree_Tropical_A');
+    const treeBTpl = assets.alunAlunProps.getObjectByName('Tree_Tropical_B');
+    const lampTpl = assets.alunAlunProps.getObjectByName('Solar_Lamp');
+
+    const placeProp = (
+      tpl: THREE.Object3D | undefined,
+      x: number,
+      z: number,
+      rotY: number,
+      scale = 1
+    ): void => {
+      if (!tpl) return;
+      const clone = tpl.clone(true);
+      clone.position.set(x, 0, z);
+      clone.rotation.set(0, rotY, 0);
+      clone.scale.setScalar(scale);
+      this.prepareNode(clone, true, true);
+      root.add(clone);
+    };
+
+    placeProp(monumentTpl, 0, 0, 0);
+    placeProp(gazeboTpl, -11.5, 11.5, 0);
+    placeProp(gazeboTpl, 11.5, -11.5, Math.PI / 2);
+
+    const benchSpots: ReadonlyArray<readonly [number, number, number]> = [
+      [-4.8, -4.8, Math.PI / 4],
+      [4.8, -4.8, -Math.PI / 4],
+      [-4.8, 4.8, (3 * Math.PI) / 4],
+      [4.8, 4.8, (-3 * Math.PI) / 4]
+    ];
+    for (const [bx, bz, rotY] of benchSpots) {
+      placeProp(benchTpl, bx, bz, rotY);
+    }
+
+    TREE_POSITIONS.forEach(([tx, tz], idx) => {
+      const scale = 0.85 + ((idx * 17) % 35) / 100;
+      const yaw = (idx * 1.1) % (Math.PI * 2);
+      placeProp(idx % 2 === 0 ? treeATpl : treeBTpl, tx, tz, yaw, scale);
+    });
+
+    for (const [lx, lz, rotY] of LAMP_PLACEMENTS) {
+      placeProp(lampTpl, lx, lz, rotY);
+    }
+
+    this.assetsGroup = root;
+    this.scene.add(root);
   }
 
   updateDayNight(gameTime: GameTimeSnapshot, playerPos: THREE.Vector3): void {
@@ -398,7 +588,11 @@ export class WorldScene {
     const sunX = Math.cos(angle) * 55;
     const sunY = Math.sin(angle) * 55;
 
-    this.sunLight.position.set(playerPos.x + sunX, Math.max(10, Math.abs(sunY) + 8), playerPos.z + 22);
+    this.sunLight.position.set(
+      playerPos.x + sunX,
+      Math.max(10, Math.abs(sunY) + 8),
+      playerPos.z + 22
+    );
     this.sunLight.target.position.copy(playerPos);
     this.sunLight.target.updateMatrixWorld();
 
@@ -416,12 +610,19 @@ export class WorldScene {
     }
 
     this.sunLight.intensity = gameTime.isNight ? 0.42 : 0.6 + daylight * 1.15;
-    this.sunLight.color.set(gameTime.isNight ? '#93c5fd' : twilight > 0.35 ? '#fdba74' : '#fff5db');
+    this.sunLight.color.set(
+      gameTime.isNight ? '#93c5fd' : twilight > 0.35 ? '#fdba74' : '#fff5db'
+    );
     this.hemiLight.intensity = 0.28 + daylight * 0.65;
 
     const nightEmissive = gameTime.isNight ? 1.5 : 0.1;
     this.lampHeadMat.emissiveIntensity = nightEmissive;
     this.windowGlowMat.emissiveIntensity = gameTime.isNight ? 0.9 : 0.08;
+
+    const glowIntensity = gameTime.isNight ? 2.0 : 0.15;
+    for (const mat of this.glowMaterials) {
+      mat.emissiveIntensity = glowIntensity;
+    }
   }
 
   getBuildingColliders(): ReadonlyArray<BuildingCollider> {

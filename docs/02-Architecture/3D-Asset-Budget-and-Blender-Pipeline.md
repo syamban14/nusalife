@@ -7,7 +7,7 @@ tags:
   - 3d-assets
   - blender
   - performance
-status: draft-locked
+status: active
 ---
 
 # Anggaran Aset 3D & Pipeline Blender
@@ -40,3 +40,20 @@ Agar NusaLife langsung terbuka cepat di browser (laptop standar maupun HP meneng
   - Saat menggunakan `bmesh.ops.subdivide_edges`, bangun sub-part di instance `bmesh` terisolasi lalu salin vertex/face ke target `bmesh` untuk menghindari invalidasi referensi vertex.
   - Gunakan identifier render engine `'BLENDER_EEVEE'` (bukan `'BLENDER_EEVEE_NEXT'`) dan profil AgX `'AgX - Medium High Contrast'` untuk preview render.
   - Saat memanggil `execute_blender_code` melalui Blender MCP setelah `open_mainfile`, `bpy.context.screen` / `window` bisa bernilai `None`; gunakan `bpy.context.window_manager.windows[0]` secara aman jika diperlukan.
+
+## 4. Audit Aset Distrik 1 & Karakter (Milestone 3 — Selesai & Terintegrasi)
+- **Script & Master Blend:**
+  - `assets-blender/build_district1_assets.py` → `assets-blender/NusaLife_District1_Assets.blend`
+  - `assets-blender/build_avatar_asset.py` → `assets-blender/NusaLife_Avatar_Modular.blend`
+- **Tekstur PBR Atlas (`256×256`):** `nusalife_atlas_color.png` (`2.1 KB`) + `nusalife_atlas_orm.png` (`2.0 KB`)
+- **Total Ekspor 7 `.glb` (Draco level 6):** **`106.8 KB`** (jauh di bawah anggaran `< 2 MB`):
+  - `masjid_nusantara.glb` (`13.6 KB`, `~916 tris`)
+  - `kantor_eco.glb` (`10.4 KB`, `~828 tris`)
+  - `warung_kafe.glb` (`9.7 KB`, `~464 tris`)
+  - `kos_hijau.glb` (`9.9 KB`, `~596 tris`)
+  - `alun_alun_props.glb` (`18.8 KB`, `~770 tris`)
+  - `road_kit.glb` (`12.2 KB`, `~544 tris` — `Road_Straight`, `Road_Crosswalk`, `Road_Intersection`, `Sidewalk_Eco_Tile`, `Plaza_Paving_Tile`)
+  - `avatar_modular.glb` (`32.2 KB`, `~2208 tris` — 8 mesh modular termasuk `Headwear_Hair`, `Headwear_Hijab`, `Headwear_Peci`)
+- **Integrasi Three.js (`apps/client`):**
+  - Decoder Draco self-hosted di `apps/client/public/draco/` (`draco_decoder.wasm`, `draco_wasm_wrapper.js`, `draco_decoder.js`) dan 7 model di `apps/client/public/models/`.
+  - `AssetLoader.ts` memuat seluruh aset secara paralel, lalu `WorldScene.applyLoadedAssets()`, `AvatarMesh.ts`, `NpcManager.refreshMeshes()`, dan `main.ts` mengganti greybox placeholder dengan aset Blender 3D serta menyambungkan `MAT_NusaLife_Glow` ke siklus siang-malam (`updateDayNight`).

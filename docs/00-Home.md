@@ -17,7 +17,7 @@ Game simulasi kehidupan & kota berbasis browser menggunakan **Three.js** — rin
 
 | Parameter | Nilai |
 | :--- | :--- |
-| **Phase** | Milestones 1, 2 & 4 Complete — Full Multiplayer Life-Sim Live |
+| **Phase** | MVP Complete (Milestones 1–4 Live with Blender 3D Assets) |
 | **Strategi Produk** | Hybrid Bertahap (MVP Multiplayer RP → Fase 2 City Building) |
 | **Target Platform** | Desktop & Mobile Browser |
 | **Stack Utama** | Vite + Three.js + TypeScript + Fastify + WebSocket + SQLite/PostgreSQL |
