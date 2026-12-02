@@ -17,6 +17,7 @@ interface NpcRuntime {
 }
 
 const AMBIENT_CHECK_INTERVAL_MS = 2500;
+const GLOBAL_AMBIENT_INTERVAL_MS = 6000;
 const AMBIENT_NPC_PAIR_DISTANCE = 4.8;
 const AMBIENT_CAMERA_RANGE = 32;
 const AMBIENT_COOLDOWN_MS = 18000;
@@ -25,6 +26,8 @@ export class NpcManager {
   private readonly npcs: NpcRuntime[] = [];
   private talkingNpcId: string | null = null;
   private lastAmbientCheckMs = 0;
+  private lastGlobalAmbientMs = 0;
+  private lastAmbientLine = '';
   private pendingTimers: number[] = [];
 
   constructor(
@@ -110,7 +113,10 @@ export class NpcManager {
       );
     }
 
-    if (nowPerfMs - this.lastAmbientCheckMs >= AMBIENT_CHECK_INTERVAL_MS) {
+    if (
+      nowPerfMs - this.lastAmbientCheckMs >= AMBIENT_CHECK_INTERVAL_MS &&
+      nowPerfMs - this.lastGlobalAmbientMs >= GLOBAL_AMBIENT_INTERVAL_MS
+    ) {
       this.lastAmbientCheckMs = nowPerfMs;
       this.tryTriggerAmbientChatter(nowPerfMs, worldEpochMs, serverNowMs, playerPos);
     }
@@ -134,11 +140,17 @@ export class NpcManager {
         const pairDist = a.mesh.group.position.distanceTo(b.mesh.group.position);
         if (pairDist <= AMBIENT_NPC_PAIR_DISTANCE) {
           const gameTime = computeGameTime(worldEpochMs, serverNowMs);
-          const bucketSeed = Math.floor(serverNowMs / 10000) + i * 7 + j * 13;
-          const [lineA, lineB] = pickAmbientNpcExchange(a.def, b.def, gameTime, bucketSeed);
+          let bucketSeed = Math.floor(serverNowMs / 10000) + i * 7 + j * 13;
+          let [lineA, lineB] = pickAmbientNpcExchange(a.def, b.def, gameTime, bucketSeed);
+          if (lineA === this.lastAmbientLine) {
+            bucketSeed += 1;
+            [lineA, lineB] = pickAmbientNpcExchange(a.def, b.def, gameTime, bucketSeed);
+          }
 
           a.cooldownUntilMs = nowPerfMs + AMBIENT_COOLDOWN_MS;
           b.cooldownUntilMs = nowPerfMs + AMBIENT_COOLDOWN_MS;
+          this.lastGlobalAmbientMs = nowPerfMs;
+          this.lastAmbientLine = lineA;
 
           this.overlay.showBubble(a.overlayId, lineA, 'npc', 4200);
           const timerId = window.setTimeout(() => {

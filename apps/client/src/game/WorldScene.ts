@@ -59,6 +59,7 @@ export class WorldScene {
   private readonly greyboxGroup = new THREE.Group();
   private assetsGroup: THREE.Group | null = null;
   private readonly glowMaterials = new Set<THREE.MeshStandardMaterial>();
+  private readonly nightPointLights: THREE.PointLight[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.camera = new THREE.PerspectiveCamera(
@@ -83,8 +84,23 @@ export class WorldScene {
     this.scene.background = this.skyColor;
     this.scene.fog = new THREE.Fog('#87ceeb', 55, 165);
 
-    this.hemiLight = new THREE.HemisphereLight('#dff6ff', '#3a4f41', 0.75);
+    this.hemiLight = new THREE.HemisphereLight('#dff6ff', '#486152', 0.75);
     this.scene.add(this.hemiLight);
+
+    const pointConfigs: ReadonlyArray<readonly [string, number, number, number, number]> = [
+      ['#fde68a', 30, 0, 5.2, 0],
+      ['#ffdfa0', 26, 0, 4.5, -18],
+      ['#ffdfa0', 26, 0, 4.5, 18],
+      ['#ffdfa0', 26, -18, 4.5, 0],
+      ['#ffdfa0', 26, 18, 4.5, 0]
+    ];
+    for (const [hex, dist, px, py, pz] of pointConfigs) {
+      const pl = new THREE.PointLight(hex, 0, dist, 1.5);
+      pl.position.set(px, py, pz);
+      pl.castShadow = false;
+      this.scene.add(pl);
+      this.nightPointLights.push(pl);
+    }
 
     this.sunLight = new THREE.DirectionalLight('#fff5db', 1.4);
     this.sunLight.position.set(28, 42, 24);
@@ -169,9 +185,9 @@ export class WorldScene {
     const markerSpots: Record<string, [number, number]> = {
       masjid: [0, -20.5],
       kantor: [20.5, -2],
-      warung: [-18.5, -2],
+      warung: [-19.5, -2],
       kos: [0, 21],
-      'alun-alun': [0, 8.5]
+      'alun-alun': [0, 8]
     };
 
     for (const zone of DISTRICT_1_ZONES) {
@@ -477,12 +493,15 @@ export class WorldScene {
       tpl: THREE.Object3D | undefined,
       x: number,
       z: number,
-      rotY: number
+      rotY: number,
+      scaleX = 1,
+      scaleZ = 1
     ): void => {
       if (!tpl) return;
       const clone = tpl.clone(true);
       clone.position.set(x, 0, z);
       clone.rotation.set(0, rotY, 0);
+      clone.scale.set(scaleX, 1, scaleZ);
       this.prepareNode(clone, false, true);
       root.add(clone);
     };
@@ -494,41 +513,32 @@ export class WorldScene {
       }
     }
 
-    // Jalan Utara-Selatan (x = 0)
+    // Pad gazebo menyatu ke sudut Alun-Alun tanpa tile sudut mengambang
+    placeRoadPiece(plazaTileTpl, -11.5, 11.5, 0, 1.15, 1.15);
+    placeRoadPiece(plazaTileTpl, 11.5, -11.5, 0, 1.15, 1.15);
+
+    // Jalan Utara-Selatan (x = 0, berhenti rapi di ±18)
     placeRoadPiece(roadCrosswalkTpl, 0, -12, 0);
     placeRoadPiece(roadCrosswalkTpl, 0, 12, 0);
-    for (const nz of [-16, -20, 16, 20, -40, -44, -48, 40, 44, 48]) {
+    for (const nz of [-16, 16, -40, -44, -48, 40, 44, 48]) {
       placeRoadPiece(roadStraightTpl, 0, nz, 0);
     }
 
-    // Jalan Timur-Barat (z = 0)
+    // Jalan Timur-Barat (z = 0, berhenti rapi di ±18)
     placeRoadPiece(roadCrosswalkTpl, -12, 0, Math.PI / 2);
     placeRoadPiece(roadCrosswalkTpl, 12, 0, Math.PI / 2);
-    for (const ex of [-16, 16, 20, -40, -44, -48, 40, 44, 48]) {
+    for (const ex of [-16, 16, -40, -44, -48, 40, 44, 48]) {
       placeRoadPiece(roadStraightTpl, ex, 0, Math.PI / 2);
     }
 
-    // Trotoar sudut Alun-Alun & pelataran depan 4 bangunan
-    const sidewalkCoords: ReadonlyArray<readonly [number, number]> = [
-      [-12, -12],
-      [12, -12],
-      [-12, 12],
-      [12, 12],
-      [-4, -22],
-      [0, -22],
-      [4, -22],
-      [-4, 22],
-      [0, 22],
-      [4, 22],
-      [-20, -4],
-      [-20, 0],
-      [-20, 4],
-      [22, -4],
-      [22, 0],
-      [22, 4]
-    ];
-    for (const [sx, sz] of sidewalkCoords) {
-      placeRoadPiece(sidewalkTileTpl, sx, sz, 0);
+    // Pelataran depan 4 bangunan (flush dari ujung jalan ±18 ke tangga bangunan)
+    for (const mx of [-4, 0, 4]) {
+      placeRoadPiece(sidewalkTileTpl, mx, -20.5, 0, 1, 1.25);
+      placeRoadPiece(sidewalkTileTpl, mx, 21.0, 0, 1, 1.5);
+    }
+    for (const wz of [-6, -2, 2]) {
+      placeRoadPiece(sidewalkTileTpl, -20.0, wz, Math.PI / 2, 1, 1);
+      placeRoadPiece(sidewalkTileTpl, 20.5, wz, -Math.PI / 2, 1, 1.25);
     }
 
     // 3. Alun-Alun & Environmental Props
@@ -599,7 +609,7 @@ export class WorldScene {
     const daylight = Math.max(0, Math.min(1, (gameTime.sunElevation + 0.18) / 0.85));
     const twilight = Math.max(0, 1 - Math.abs(gameTime.sunElevation) * 4.2);
 
-    const nightSky = new THREE.Color('#0b1326');
+    const nightSky = new THREE.Color('#162340');
     const daySky = new THREE.Color('#7cc9f2');
     const duskSky = new THREE.Color('#f59e6c');
 
@@ -609,11 +619,16 @@ export class WorldScene {
       this.scene.fog.color.copy(this.skyColor);
     }
 
-    this.sunLight.intensity = gameTime.isNight ? 0.42 : 0.6 + daylight * 1.15;
+    this.sunLight.intensity = gameTime.isNight ? 0.78 : 0.65 + daylight * 1.15;
     this.sunLight.color.set(
-      gameTime.isNight ? '#93c5fd' : twilight > 0.35 ? '#fdba74' : '#fff5db'
+      gameTime.isNight ? '#b8d4ff' : twilight > 0.35 ? '#fdba74' : '#fff5db'
     );
-    this.hemiLight.intensity = 0.28 + daylight * 0.65;
+    this.hemiLight.intensity = 0.56 + daylight * 0.42;
+
+    const lampFactor = gameTime.isNight ? 1 : twilight > 0.25 ? (twilight - 0.25) / 0.75 : 0;
+    this.nightPointLights.forEach((pl, idx) => {
+      pl.intensity = lampFactor * (idx === 0 ? 3.4 : 2.5);
+    });
 
     const nightEmissive = gameTime.isNight ? 1.5 : 0.1;
     this.lampHeadMat.emissiveIntensity = nightEmissive;

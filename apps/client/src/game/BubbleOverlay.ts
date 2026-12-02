@@ -101,9 +101,14 @@ export class BubbleOverlay {
         continue;
       }
 
+      const camDist = entry.worldPos.distanceTo(this.worldScene.camera.position);
+      const hasBubble = entry.bubbleExpiresAtMs > nowMs;
       entry.rootEl.style.display = 'flex';
       entry.rootEl.style.left = `${projected.x}px`;
       entry.rootEl.style.top = `${projected.y}px`;
+      entry.rootEl.style.zIndex = String(
+        Math.max(1, Math.round(500 - camDist * 5) + (hasBubble ? 200 : 0))
+      );
 
       if (entry.bubbleExpiresAtMs > 0 && nowMs > entry.bubbleExpiresAtMs) {
         entry.bubbleEl.classList.add('hidden');

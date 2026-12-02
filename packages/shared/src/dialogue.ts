@@ -185,7 +185,9 @@ const AMBIENT_EXCHANGES_DAY: ReadonlyArray<[string, string]> = [
   ['Pagi! Mau berangkat kerja ke Kantor Eco?', 'Iya nih, mampir ngopi sebentar di warung dulu.'],
   ['Udara Alun-Alun sejuk banget hari ini ya.', 'Betul, pohon-pohon eco bikin kota makin adem.'],
   ['Sudah dengar info jalur sepeda baru?', 'Sudah! Katanya bakal nyambung sampai area Kos.'],
-  ['Nanti istirahat makan siang di Warung Nusantara yuk.', 'Boleh! Nasi hangat di sana enak banget.']
+  ['Nanti istirahat makan siang di Warung Nusantara yuk.', 'Boleh! Nasi hangat di sana enak banget.'],
+  ['Ramai juga ya Distrik 1 siang ini.', 'Iya, makin banyak warga yang aktivitas bareng di Alun-Alun.'],
+  ['Panel surya di atap kantor kelihatan rapi banget.', 'Keren kan, listrik distrik jadi lebih hemat & ramah lingkungan.']
 ];
 
 const AMBIENT_EXCHANGES_PRAYER: ReadonlyArray<[string, string]> = [
@@ -197,7 +199,10 @@ const AMBIENT_EXCHANGES_PRAYER: ReadonlyArray<[string, string]> = [
 const AMBIENT_EXCHANGES_NIGHT: ReadonlyArray<[string, string]> = [
   ['Lampu tenaga suryanya udah nyala semua nih.', 'Keren ya, malam di Distrik 1 tetap terang & hemat energi.'],
   ['Habis ini mau langsung istirahat ke Kos?', 'Iya, biar besok pagi energi penuh lagi buat kerja.'],
-  ['Malam-malam gini enak minum teh hangat di warung.', 'Setuju! Suasananya santai banget.']
+  ['Malam-malam gini enak minum teh hangat di warung.', 'Setuju! Suasananya santai banget.'],
+  ['Angin malam di sekitar monumen adem sekali ya.', 'Betul, enak buat duduk sebentar di bangku taman.'],
+  ['Lampu Masjid sama Kos Hijau kelihatan syahdu pas malam.', 'Iya, cahayanya bikin Alun-Alun terasa hidup.'],
+  ['Besok pagi kita mulai aktivitas lebih awal yuk.', 'Siap! Jangan lupa isi penuh energi di Kos malam ini.']
 ];
 
 /**
