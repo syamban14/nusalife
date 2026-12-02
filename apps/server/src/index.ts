@@ -8,6 +8,7 @@ import websocket from '@fastify/websocket';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, type ServerConfig } from './config.js';
 import { NusaLifeDatabase } from './db/database.js';
+import { registerActivityRoutes } from './routes/activities.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerWorldSocket } from './ws/worldSocket.js';
@@ -48,7 +49,8 @@ export async function buildServer(overrides?: Partial<ServerConfig>): Promise<Se
 
   registerHealthRoutes(app, config);
   registerAuthRoutes(app, db, config);
-  registerWorldSocket(app, db, config);
+  const hub = registerWorldSocket(app, db, config);
+  registerActivityRoutes(app, db, config, hub);
 
   if (fs.existsSync(config.clientDistPath)) {
     await app.register(fastifyStatic, {

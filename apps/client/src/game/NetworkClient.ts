@@ -1,8 +1,12 @@
 import type {
+  ActivityId,
+  ActivityPerformResponse,
   AvatarConfig,
   ChatChannel,
   ChatMessagePayload,
   EmoteId,
+  PlayerNeeds,
+  PlayerTransactionRecord,
   PublicPlayerInfo,
   RemotePlayerSnapshot,
   WsClientMessage,
@@ -26,6 +30,8 @@ export interface WorldNetworkCallbacks {
   onChatReceive: (message: ChatMessagePayload) => void;
   onChatError: (error: string) => void;
   onPlayerEmote: (msg: Extract<WsServerMessage, { type: 'player:emote' }>) => void;
+  onPlayerState: (balance: number, needs: PlayerNeeds) => void;
+  onPlayerAction: (msg: Extract<WsServerMessage, { type: 'player:action' }>) => void;
 }
 
 const TOKEN_STORAGE_KEY = 'nusalife_jwt_token';
@@ -101,6 +107,47 @@ export class NetworkClient {
     });
   }
 
+  async performActivity(
+    token: string,
+    activityId: ActivityId,
+    x: number,
+    z: number
+  ): Promise<ActivityPerformResponse> {
+    const res = await fetch('/api/activities/perform', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ activityId, x, z })
+    });
+    const data = (await res.json()) as ActivityPerformResponse & { error?: string };
+    if (!res.ok) {
+      throw new Error(data.error ?? 'Gagal menjalankan aktivitas');
+    }
+    return data;
+  }
+
+  async getTransactions(token: string): Promise<{
+    balance: number;
+    needs: PlayerNeeds;
+    transactions: PlayerTransactionRecord[];
+  }> {
+    const res = await fetch('/api/player/transactions', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = (await res.json()) as {
+      balance: number;
+      needs: PlayerNeeds;
+      transactions: PlayerTransactionRecord[];
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? 'Gagal memuat riwayat transaksi');
+    }
+    return data;
+  }
+
   connectSocket(token: string, callbacks: WorldNetworkCallbacks): void {
     this.disconnectSocket();
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -140,6 +187,10 @@ export class NetworkClient {
         callbacks.onChatError(msg.error);
       } else if (msg.type === 'player:emote') {
         callbacks.onPlayerEmote(msg);
+      } else if (msg.type === 'player:state') {
+        callbacks.onPlayerState(msg.balance, msg.needs);
+      } else if (msg.type === 'player:action') {
+        callbacks.onPlayerAction(msg);
       }
     });
   }

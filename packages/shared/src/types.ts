@@ -1,3 +1,4 @@
+import type { ActivityId } from './activities.js';
 import type { ZoneId } from './world.js';
 
 export type HeadwearStyle = 'hair' | 'hijab' | 'peci';
@@ -103,6 +104,24 @@ export type WsClientMessage =
       emote: EmoteId;
     };
 
+export interface PlayerTransactionRecord {
+  id: number;
+  kind: string;
+  amount: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface ActivityPerformResponse {
+  ok: true;
+  activityId: ActivityId;
+  message: string;
+  bonusApplied: boolean;
+  balance: number;
+  needs: PlayerNeeds;
+  cooldownUntilMs: number;
+}
+
 export type WsServerMessage =
   | {
       type: 'pong';
@@ -148,4 +167,15 @@ export type WsServerMessage =
       id: number;
       username: string;
       emote: EmoteId;
+    }
+  | {
+      type: 'player:state';
+      balance: number;
+      needs: PlayerNeeds;
+    }
+  | {
+      type: 'player:action';
+      id: number;
+      username: string;
+      bubbleText: string;
     };

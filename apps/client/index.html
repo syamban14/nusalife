@@ -50,17 +50,51 @@
           </div>
         </div>
 
+        <!-- Strip Needs Ringkas untuk Mobile -->
+        <div id="mobile-needs-strip" class="mobile-needs-strip">
+          <span>🍛 <strong id="mob-hunger">90</strong></span>
+          <span>🧊 <strong id="mob-thirst">90</strong></span>
+          <span>⚡ <strong id="mob-energy">95</strong></span>
+          <span>🕌 <strong id="mob-spiritual">85</strong></span>
+          <span>😊 <strong id="mob-mood">90</strong></span>
+        </div>
+
+        <!-- Toast Notifikasi Aktivitas -->
+        <div id="hud-toast" class="hud-toast hidden" role="status"></div>
+
         <div id="joystick-zone" aria-label="Joystick Gerak">
           <div id="joystick-base">
             <div id="joystick-thumb"></div>
           </div>
         </div>
 
-        <!-- Prompt Interaksi NPC -->
+        <!-- Prompt Aktivitas Zona [F] -->
+        <button id="zone-activity-prompt" class="activity-prompt hidden" type="button">
+          <span class="prompt-key key-activity">F</span>
+          <span id="zone-prompt-label">Aktivitas di Zona</span>
+        </button>
+
+        <!-- Prompt Interaksi NPC [E] -->
         <button id="npc-interact-prompt" class="npc-prompt hidden" type="button">
           <span class="prompt-key">E</span>
           <span id="npc-prompt-label">Ngobrol dengan Mbak Siti</span>
         </button>
+
+        <!-- Modal Aktivitas Zona & Ekonomi -->
+        <div id="activity-modal" class="activity-modal hidden" role="dialog" aria-modal="false">
+          <div class="npc-dialog-head">
+            <div>
+              <strong id="activity-zone-title">Nama Zona</strong>
+              <div id="activity-zone-balance" class="balance">Rp 50.000</div>
+            </div>
+            <div class="activity-head-actions">
+              <button id="btn-toggle-history" class="btn-chip" type="button">Riwayat</button>
+              <button id="activity-modal-close" class="btn-chip" type="button">Tutup</button>
+            </div>
+          </div>
+          <div id="activity-list" class="activity-list"></div>
+          <div id="activity-history" class="activity-history hidden"></div>
+        </div>
 
         <!-- Modal Dialog Player <-> NPC -->
         <div id="npc-dialog-modal" class="npc-dialog hidden" role="dialog" aria-modal="false">
@@ -120,7 +154,7 @@
         </div>
 
         <div class="hud-hint">
-          WASD / Joystick gerak • E ngobrol NPC • Drag putar kamera • Scroll zoom
+          WASD / Joystick gerak • F aktivitas zona • E ngobrol NPC • Drag putar kamera
         </div>
       </div>
 

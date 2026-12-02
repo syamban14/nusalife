@@ -5,14 +5,19 @@ import {
   RuleBasedDialogueProvider,
   computeGameTime,
   detectZone,
+  getActivitiesForZone,
   getZoneLabel,
+  type ActivityDefinition,
+  type ActivityId,
   type ChatChannel,
   type ChatMessagePayload,
   type EmoteId,
   type HeadwearStyle,
   type NpcDefinition,
+  type PlayerNeeds,
   type PublicPlayerInfo,
-  type RemotePlayerSnapshot
+  type RemotePlayerSnapshot,
+  type ZoneId
 } from '@nusalife/shared';
 import { AvatarMesh } from './game/AvatarMesh';
 import { BubbleOverlay } from './game/BubbleOverlay';
@@ -57,10 +62,21 @@ const hudPhase = document.getElementById('hud-phase') as HTMLElement;
 const hudPrayer = document.getElementById('hud-prayer') as HTMLElement;
 const hudWsStatus = document.getElementById('hud-ws-status') as HTMLElement;
 const hudFps = document.getElementById('hud-fps') as HTMLElement;
+const hudToast = document.getElementById('hud-toast') as HTMLDivElement;
 const btnCameraMode = document.getElementById('btn-camera-mode') as HTMLButtonElement;
 const btnLogout = document.getElementById('btn-logout') as HTMLButtonElement;
 const joystickZone = document.getElementById('joystick-zone') as HTMLElement;
 const joystickThumb = document.getElementById('joystick-thumb') as HTMLElement;
+
+const zoneActivityPrompt = document.getElementById('zone-activity-prompt') as HTMLButtonElement;
+const zonePromptLabel = document.getElementById('zone-prompt-label') as HTMLElement;
+const activityModal = document.getElementById('activity-modal') as HTMLDivElement;
+const activityZoneTitle = document.getElementById('activity-zone-title') as HTMLElement;
+const activityZoneBalance = document.getElementById('activity-zone-balance') as HTMLElement;
+const activityList = document.getElementById('activity-list') as HTMLDivElement;
+const activityHistory = document.getElementById('activity-history') as HTMLDivElement;
+const btnToggleHistory = document.getElementById('btn-toggle-history') as HTMLButtonElement;
+const activityModalClose = document.getElementById('activity-modal-close') as HTMLButtonElement;
 
 const npcPromptBtn = document.getElementById('npc-interact-prompt') as HTMLButtonElement;
 const npcPromptLabel = document.getElementById('npc-prompt-label') as HTMLElement;
@@ -103,7 +119,11 @@ let activeChannel: ChatChannel = 'proximity';
 let chatCollapsed = false;
 let nearestNpc: NpcDefinition | null = null;
 let talkingNpc: NpcDefinition | null = null;
+let activeZone: ZoneId = 'alun-alun';
+let openActivityZone: ZoneId | null = null;
+let toastTimerId: number | null = null;
 
+const activityCooldowns = new Map<ActivityId, number>();
 const remotePlayers = new Map<number, RemoteAvatarEntry>();
 
 function setAuthMode(mode: 'login' | 'register'): void {
@@ -118,6 +138,18 @@ function setAuthMode(mode: 'login' | 'register'): void {
 
 tabLogin.addEventListener('click', () => setAuthMode('login'));
 tabRegister.addEventListener('click', () => setAuthMode('register'));
+
+function showToast(text: string, isError = false): void {
+  if (toastTimerId !== null) {
+    window.clearTimeout(toastTimerId);
+  }
+  hudToast.textContent = text;
+  hudToast.className = isError ? 'hud-toast toast-error' : 'hud-toast';
+  toastTimerId = window.setTimeout(() => {
+    hudToast.classList.add('hidden');
+    toastTimerId = null;
+  }, 3200);
+}
 
 function appendChatLine(cssClass: string, tag: string, text: string): void {
   const line = document.createElement('div');
@@ -136,10 +168,156 @@ function appendChatLine(cssClass: string, tag: string, text: string): void {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
+function applyNeedsToDom(balance: number, needs: PlayerNeeds): void {
+  if (activePlayer) {
+    activePlayer.state.balance = balance;
+    activePlayer.state.needs = needs;
+  }
+
+  const formattedBal = `Rp ${balance.toLocaleString('id-ID')}`;
+  hudBalance.textContent = formattedBal;
+  activityZoneBalance.textContent = formattedBal;
+
+  const entries: Array<[keyof PlayerNeeds, string, string]> = [
+    ['hunger', 'bar-hunger', 'mob-hunger'],
+    ['thirst', 'bar-thirst', 'mob-thirst'],
+    ['energy', 'bar-energy', 'mob-energy'],
+    ['spiritual', 'bar-spiritual', 'mob-spiritual'],
+    ['mood', 'bar-mood', 'mob-mood']
+  ];
+
+  for (const [key, barId, mobId] of entries) {
+    const val = Math.round(needs[key]);
+    const barEl = document.getElementById(barId);
+    if (barEl) {
+      barEl.style.width = `${val}%`;
+      barEl.className = val < 25 ? 'need-crit' : val < 50 ? 'need-warn' : '';
+    }
+    const mobEl = document.getElementById(mobId);
+    if (mobEl) {
+      mobEl.textContent = String(val);
+    }
+  }
+}
+
 function boostLocalMood(amount: number): void {
   if (!activePlayer) return;
-  activePlayer.state.needs.mood = Math.min(100, activePlayer.state.needs.mood + amount);
-  updateNeedsUi(activePlayer);
+  const nextNeeds: PlayerNeeds = {
+    ...activePlayer.state.needs,
+    mood: Math.min(100, activePlayer.state.needs.mood + amount)
+  };
+  applyNeedsToDom(activePlayer.state.balance, nextNeeds);
+}
+
+function formatEffectsSummary(act: ActivityDefinition): string {
+  const labels: Record<keyof PlayerNeeds, string> = {
+    hunger: 'Lapar',
+    thirst: 'Haus',
+    energy: 'Energi',
+    spiritual: 'Ibadah',
+    mood: 'Mood'
+  };
+  const parts: string[] = [];
+  if (act.reward > 0) parts.push(`+Rp ${act.reward.toLocaleString('id-ID')}`);
+  if (act.cost > 0) parts.push(`Biaya Rp ${act.cost.toLocaleString('id-ID')}`);
+
+  for (const key of Object.keys(act.effects) as Array<keyof PlayerNeeds>) {
+    const delta = act.effects[key];
+    if (typeof delta === 'number' && delta !== 0) {
+      parts.push(`${labels[key]} ${delta > 0 ? '+' : ''}${delta}`);
+    }
+  }
+  return parts.join(' • ');
+}
+
+function closeActivityModal(): void {
+  openActivityZone = null;
+  activityModal.classList.add('hidden');
+  activityHistory.classList.add('hidden');
+}
+
+function renderActivityCards(zone: ZoneId): void {
+  const list = getActivitiesForZone(zone);
+  activityList.innerHTML = '';
+
+  const nowMs = Date.now();
+  for (const act of list) {
+    const card = document.createElement('div');
+    card.className = 'activity-card';
+
+    const info = document.createElement('div');
+    info.className = 'activity-card-info';
+
+    const title = document.createElement('div');
+    title.className = 'activity-card-title';
+    title.textContent = act.title;
+
+    const desc = document.createElement('div');
+    desc.className = 'activity-card-desc';
+    desc.textContent = act.description;
+
+    const meta = document.createElement('div');
+    meta.className = 'activity-card-meta';
+    meta.textContent = formatEffectsSummary(act);
+
+    info.append(title, desc, meta);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-act-run';
+
+    const readyAt = activityCooldowns.get(act.id) ?? 0;
+    const remainSec = Math.max(0, Math.ceil((readyAt - nowMs) / 1000));
+    if (remainSec > 0) {
+      btn.disabled = true;
+      btn.textContent = `Tunggu ${remainSec}s`;
+    } else {
+      btn.textContent = act.cost > 0 ? 'Beli' : act.reward > 0 ? 'Kerja' : 'Lakukan';
+    }
+
+    btn.addEventListener('click', async () => {
+      const token = network.getSavedToken();
+      if (!token || !activePlayer) return;
+      btn.disabled = true;
+      try {
+        const res = await network.performActivity(
+          token,
+          act.id,
+          controller.position.x,
+          controller.position.z
+        );
+        activityCooldowns.set(act.id, res.cooldownUntilMs);
+        applyNeedsToDom(res.balance, res.needs);
+        showToast(res.message);
+        if (openActivityZone) {
+          renderActivityCards(openActivityZone);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Aktivitas gagal', true);
+        if (openActivityZone) {
+          renderActivityCards(openActivityZone);
+        }
+      }
+    });
+
+    card.append(info, btn);
+    activityList.appendChild(card);
+  }
+}
+
+function openActivityModal(zone: ZoneId): void {
+  const list = getActivitiesForZone(zone);
+  if (list.length === 0) return;
+  closeNpcDialog();
+  openActivityZone = zone;
+  activityZoneTitle.textContent = getZoneLabel(zone);
+  if (activePlayer) {
+    activityZoneBalance.textContent = `Rp ${activePlayer.state.balance.toLocaleString('id-ID')}`;
+  }
+  activityHistory.classList.add('hidden');
+  renderActivityCards(zone);
+  zoneActivityPrompt.classList.add('hidden');
+  activityModal.classList.remove('hidden');
 }
 
 function handleIncomingChat(msg: ChatMessagePayload): void {
@@ -197,6 +375,7 @@ function closeNpcDialog(): void {
 
 function openNpcDialog(npc: NpcDefinition): void {
   if (!activePlayer) return;
+  closeActivityModal();
   talkingNpc = npc;
   npcManager.setTalkingNpc(npc.id);
 
@@ -238,6 +417,7 @@ function openNpcDialog(npc: NpcDefinition): void {
 
 function clearWorldSession(): void {
   closeNpcDialog();
+  closeActivityModal();
   if (localAvatar) {
     worldScene.scene.remove(localAvatar.group);
     localAvatar = null;
@@ -251,15 +431,6 @@ function clearWorldSession(): void {
   }
   activePlayer = null;
   network.disconnectSocket();
-}
-
-function updateNeedsUi(player: PublicPlayerInfo): void {
-  const { hunger, thirst, energy, spiritual, mood } = player.state.needs;
-  (document.getElementById('bar-hunger') as HTMLElement).style.width = `${hunger}%`;
-  (document.getElementById('bar-thirst') as HTMLElement).style.width = `${thirst}%`;
-  (document.getElementById('bar-energy') as HTMLElement).style.width = `${energy}%`;
-  (document.getElementById('bar-spiritual') as HTMLElement).style.width = `${spiritual}%`;
-  (document.getElementById('bar-mood') as HTMLElement).style.width = `${mood}%`;
 }
 
 function enterWorld(
@@ -286,15 +457,14 @@ function enterWorld(
   );
 
   hudUsername.textContent = player.username;
-  hudBalance.textContent = `Rp ${player.state.balance.toLocaleString('id-ID')}`;
   hudZone.textContent = getZoneLabel(player.state.zone);
-  updateNeedsUi(player);
+  applyNeedsToDom(player.state.balance, player.state.needs);
 
   chatMessages.innerHTML = '';
   appendChatLine(
     'ch-system',
     '',
-    'Selamat datang di Distrik 1! Dekati NPC lalu tekan E untuk ngobrol.'
+    'Selamat datang! Tekan F di zona bangunan untuk bekerja/makan/ibadah/tidur, atau E untuk ngobrol NPC.'
   );
 
   authOverlay.classList.add('hidden');
@@ -340,6 +510,16 @@ function enterWorld(
         bubbleOverlay.showBubble(localOverlayId, bubbleText, 'emote', 3600);
       } else if (remotePlayers.has(msg.id)) {
         bubbleOverlay.showBubble(`player:${msg.id}`, bubbleText, 'emote', 3600);
+      }
+    },
+    onPlayerState: (balance, needs) => {
+      applyNeedsToDom(balance, needs);
+    },
+    onPlayerAction: (msg) => {
+      if (activePlayer && msg.id === activePlayer.id && localOverlayId) {
+        bubbleOverlay.showBubble(localOverlayId, msg.bubbleText, 'emote', 4200);
+      } else if (remotePlayers.has(msg.id)) {
+        bubbleOverlay.showBubble(`player:${msg.id}`, msg.bubbleText, 'emote', 4200);
       }
     }
   });
@@ -403,6 +583,49 @@ btnLogout.addEventListener('click', async () => {
   authOverlay.classList.remove('hidden');
 });
 
+zoneActivityPrompt.addEventListener('click', () => {
+  if (activeZone !== 'jalan') {
+    openActivityModal(activeZone);
+  }
+});
+
+activityModalClose.addEventListener('click', () => {
+  closeActivityModal();
+});
+
+btnToggleHistory.addEventListener('click', async () => {
+  if (!activityHistory.classList.contains('hidden')) {
+    activityHistory.classList.add('hidden');
+    return;
+  }
+  const token = network.getSavedToken();
+  if (!token) return;
+  activityHistory.textContent = 'Memuat riwayat...';
+  activityHistory.classList.remove('hidden');
+  try {
+    const data = await network.getTransactions(token);
+    applyNeedsToDom(data.balance, data.needs);
+    activityHistory.innerHTML = '';
+    if (data.transactions.length === 0) {
+      activityHistory.textContent = 'Belum ada riwayat transaksi.';
+      return;
+    }
+    for (const tx of data.transactions) {
+      const row = document.createElement('div');
+      row.className = 'tx-row';
+      const note = document.createElement('span');
+      note.textContent = tx.note;
+      const amt = document.createElement('span');
+      amt.className = tx.amount >= 0 ? 'tx-pos' : 'tx-neg';
+      amt.textContent = `${tx.amount >= 0 ? '+' : '-'}Rp ${Math.abs(tx.amount).toLocaleString('id-ID')}`;
+      row.append(note, amt);
+      activityHistory.appendChild(row);
+    }
+  } catch (err) {
+    activityHistory.textContent = err instanceof Error ? err.message : 'Gagal memuat riwayat';
+  }
+});
+
 npcPromptBtn.addEventListener('click', () => {
   if (nearestNpc) {
     openNpcDialog(nearestNpc);
@@ -424,8 +647,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && activePlayer && nearestNpc && !talkingNpc) {
     e.preventDefault();
     openNpcDialog(nearestNpc);
-  } else if (e.code === 'Escape' && talkingNpc) {
-    closeNpcDialog();
+  } else if (e.code === 'KeyF' && activePlayer && activeZone !== 'jalan' && !openActivityZone) {
+    e.preventDefault();
+    openActivityModal(activeZone);
+  } else if (e.code === 'Escape') {
+    if (talkingNpc) closeNpcDialog();
+    if (openActivityZone) closeActivityModal();
   }
 });
 
@@ -491,6 +718,7 @@ let lastFrameMs = performance.now();
 let fpsAccum = 0;
 let fpsFrames = 0;
 let wasMovingLastFrame = false;
+let lastCooldownRefreshMs = 0;
 
 function animate(nowMs: number): void {
   requestAnimationFrame(animate);
@@ -526,11 +754,27 @@ function animate(nowMs: number): void {
     }
     wasMovingLastFrame = controller.isMoving;
 
-    const currentZone = detectZone(controller.position.x, controller.position.z);
-    hudZone.textContent = getZoneLabel(currentZone);
+    activeZone = detectZone(controller.position.x, controller.position.z);
+    hudZone.textContent = getZoneLabel(activeZone);
     hudTime.textContent = gameTime.formattedClock;
     hudPhase.textContent = gameTime.phase;
     hudPrayer.textContent = `Berikutnya: ${gameTime.nextPrayer}`;
+
+    // Prompt aktivitas zona [F]
+    const zoneActivities = getActivitiesForZone(activeZone);
+    if (zoneActivities.length > 0 && !openActivityZone && !talkingNpc) {
+      zonePromptLabel.textContent = `Aktivitas: ${getZoneLabel(activeZone)}`;
+      zoneActivityPrompt.classList.remove('hidden');
+    } else {
+      zoneActivityPrompt.classList.add('hidden');
+    }
+
+    if (openActivityZone && openActivityZone !== activeZone) {
+      closeActivityModal();
+    } else if (openActivityZone && nowMs - lastCooldownRefreshMs >= 1000) {
+      lastCooldownRefreshMs = nowMs;
+      renderActivityCards(openActivityZone);
+    }
 
     if (localOverlayId) {
       bubbleOverlay.setPosition(
@@ -555,16 +799,14 @@ function animate(nowMs: number): void {
 
     npcManager.update(dt, nowMs, worldEpochMs, serverNowMs, controller.position);
 
-    // Cek NPC terdekat untuk tombol/prompt interaksi
     nearestNpc = npcManager.findNearestNpc(controller.position, 4.2);
-    if (nearestNpc && !talkingNpc) {
+    if (nearestNpc && !talkingNpc && !openActivityZone) {
       npcPromptLabel.textContent = `Ngobrol dengan ${nearestNpc.name}`;
       npcPromptBtn.classList.remove('hidden');
     } else {
       npcPromptBtn.classList.add('hidden');
     }
 
-    // Tutup dialog otomatis bila pemain menjauh > 7.5m
     if (talkingNpc) {
       const stillNear = npcManager.findNearestNpc(controller.position, 7.5);
       if (!stillNear || stillNear.id !== talkingNpc.id) {

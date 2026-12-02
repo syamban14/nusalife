@@ -131,6 +131,14 @@ export class WorldScene {
   }
 
   private buildDistrictLandmarks(): void {
+    const markerSpots: Record<string, [number, number]> = {
+      masjid: [0, -20.5],
+      kantor: [20.5, -2],
+      warung: [-18.5, -2],
+      kos: [0, 21],
+      'alun-alun': [0, 8.5]
+    };
+
     for (const zone of DISTRICT_1_ZONES) {
       this.buildZoneStructure(zone);
       if (zone.hasBuildingCollider) {
@@ -141,6 +149,22 @@ export class WorldScene {
           minZ: zone.center.z - zone.size.depth / 2,
           maxZ: zone.center.z + zone.size.depth / 2
         });
+      }
+
+      const spot = markerSpots[zone.id];
+      if (spot) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 1.55, 24),
+          new THREE.MeshBasicMaterial({
+            color: zone.accentColor,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.72
+          })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(spot[0], 0.09, spot[1]);
+        this.scene.add(ring);
       }
     }
   }

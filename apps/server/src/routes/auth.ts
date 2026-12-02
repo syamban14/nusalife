@@ -113,6 +113,7 @@ export function registerAuthRoutes(
 
   app.get('/api/auth/me', { preHandler: requireAuth }, async (request, reply) => {
     const userId = Number(request.user.sub);
+    db.applyPassiveNeedsDecay(userId);
     const player = db.getPlayerProfileById(userId);
     if (!player) {
       return reply.code(404).send({ error: 'Profil warga tidak ditemukan' });

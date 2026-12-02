@@ -39,10 +39,10 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
   - [ ] Kos / Apartemen
 - [ ] Ekspor `.glb` terkompresi (Draco/Meshopt) dengan total muatan awal `< 2 MB` dan render dengan `THREE.InstancedMesh`.
 
-## Milestone 4 — Core Gameplay Loop (5 Needs, Ekonomi, & NPC)
-- [ ] Implementasi server-authoritative 5 Needs (`Lapar`, `Haus`, `Energi`, `Spiritual/Ibadah`, `Mood`) + HUD indikator.
-- [ ] Implementasi aktivitas **Kerja** di Kantor/Coworking + sistem mata uang & transaksi `Warung/Kafe`.
-- [ ] Implementasi jadwal **5 Waktu Ibadah** di Masjid/Mushola + fitur **Tidur/Istirahat** di Kos/Apartemen.
+## Milestone 4 — Core Gameplay Loop (5 Needs, Ekonomi, & NPC) (Selesai)
+- [x] Implementasi server-authoritative 5 Needs (`Lapar`, `Haus`, `Energi`, `Spiritual/Ibadah`, `Mood`) + HUD indikator.
+- [x] Implementasi aktivitas **Kerja** di Kantor/Coworking + sistem mata uang & transaksi `Warung/Kafe`.
+- [x] Implementasi jadwal **5 Waktu Ibadah** di Masjid/Mushola + fitur **Tidur/Istirahat** di Kos/Apartemen.
 - [x] Tambahkan NPC pengisi kota (pejalan kaki, penjaga warung, rekan kerja, jamaah) secara deterministik mengikuti clock 24 menit.
 - [x] Implementasi `NpcDialogueProvider` (`RuleBasedDialogueProvider` kontekstual untuk interaksi **Player ↔ NPC** + hook siap AI LLM).
 - [x] Implementasi **NPC ↔ NPC Ambient Chatter** deterministik berbasis `gameClock` + Chat Bubble 3D.

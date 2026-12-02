@@ -4,12 +4,31 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   DEFAULT_AVATAR_CONFIG,
   DEFAULT_SPAWN,
+  applyPassiveDecay,
+  clampNeed,
   clampWorldCoord,
   detectZone,
   type AvatarConfig,
+  type PlayerNeeds,
+  type PlayerTransactionRecord,
   type PublicPlayerInfo,
   type ZoneId
 } from '@nusalife/shared';
+
+function parseSqliteUtc(ts: unknown): number {
+  if (typeof ts !== 'string' || !ts.trim()) return Date.now();
+  const iso = ts.includes('T') ? ts : `${ts.replace(' ', 'T')}Z`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : Date.now();
+}
+
+const NEED_LABELS: Record<keyof PlayerNeeds, string> = {
+  hunger: 'Lapar',
+  thirst: 'Haus',
+  energy: 'Energi',
+  spiritual: 'Ibadah',
+  mood: 'Mood'
+};
 
 export interface UserRecord {
   id: number;
@@ -225,6 +244,189 @@ export class NusaLifeDatabase {
       .run(safeX, safeY, safeZ, yaw, zone, userId);
 
     return zone;
+  }
+
+  private readStateRow(userId: number): {
+    balance: number;
+    needs: PlayerNeeds;
+    updatedAtMs: number;
+  } | null {
+    const row = this.db
+      .prepare(
+        `SELECT balance, hunger, thirst, energy, spiritual, mood, updated_at
+         FROM player_states
+         WHERE user_id = ?
+         LIMIT 1`
+      )
+      .get(userId);
+    if (!row) return null;
+    return {
+      balance: Number(row.balance),
+      needs: {
+        hunger: Number(row.hunger),
+        thirst: Number(row.thirst),
+        energy: Number(row.energy),
+        spiritual: Number(row.spiritual),
+        mood: Number(row.mood)
+      },
+      updatedAtMs: parseSqliteUtc(row.updated_at)
+    };
+  }
+
+  applyPassiveNeedsDecay(userId: number): { balance: number; needs: PlayerNeeds } | null {
+    if (this.isClosed) return null;
+    const state = this.readStateRow(userId);
+    if (!state) return null;
+
+    const elapsedMs = Date.now() - state.updatedAtMs;
+    if (elapsedMs < 15_000) {
+      return { balance: state.balance, needs: state.needs };
+    }
+
+    const nextNeeds = applyPassiveDecay(state.needs, elapsedMs);
+    this.db
+      .prepare(
+        `UPDATE player_states
+         SET hunger = ?, thirst = ?, energy = ?, spiritual = ?, mood = ?, updated_at = datetime('now')
+         WHERE user_id = ?`
+      )
+      .run(
+        nextNeeds.hunger,
+        nextNeeds.thirst,
+        nextNeeds.energy,
+        nextNeeds.spiritual,
+        nextNeeds.mood,
+        userId
+      );
+
+    return { balance: state.balance, needs: nextNeeds };
+  }
+
+  boostPlayerMood(userId: number, delta: number): { balance: number; needs: PlayerNeeds } | null {
+    if (this.isClosed) return null;
+    const state = this.readStateRow(userId);
+    if (!state) return null;
+
+    const nextMood = clampNeed(state.needs.mood + delta);
+    this.db
+      .prepare('UPDATE player_states SET mood = ? WHERE user_id = ?')
+      .run(nextMood, userId);
+
+    return {
+      balance: state.balance,
+      needs: { ...state.needs, mood: nextMood }
+    };
+  }
+
+  executeActivity(input: {
+    userId: number;
+    cost: number;
+    reward: number;
+    minNeeds?: Partial<PlayerNeeds>;
+    deltas: Partial<PlayerNeeds>;
+    txKind: string;
+    txNote: string;
+  }):
+    | { ok: true; balance: number; needs: PlayerNeeds }
+    | { ok: false; statusCode: number; error: string } {
+    if (this.isClosed) {
+      return { ok: false, statusCode: 503, error: 'Server sedang menutup koneksi database.' };
+    }
+
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const state = this.readStateRow(input.userId);
+      if (!state) {
+        this.db.exec('ROLLBACK;');
+        return { ok: false, statusCode: 404, error: 'Profil warga tidak ditemukan.' };
+      }
+
+      const elapsedMs = Date.now() - state.updatedAtMs;
+      const baseNeeds =
+        elapsedMs >= 15_000 ? applyPassiveDecay(state.needs, elapsedMs) : state.needs;
+
+      if (input.cost > 0 && state.balance < input.cost) {
+        this.db.exec('ROLLBACK;');
+        return {
+          ok: false,
+          statusCode: 400,
+          error: `Saldo tidak cukup (butuh Rp ${input.cost.toLocaleString('id-ID')}).`
+        };
+      }
+
+      if (input.minNeeds) {
+        for (const key of Object.keys(input.minNeeds) as Array<keyof PlayerNeeds>) {
+          const minRequired = input.minNeeds[key];
+          if (typeof minRequired === 'number' && baseNeeds[key] < minRequired) {
+            this.db.exec('ROLLBACK;');
+            return {
+              ok: false,
+              statusCode: 400,
+              error: `${NEED_LABELS[key]} terlalu rendah (< ${minRequired}%), penuhi dulu di kota.`
+            };
+          }
+        }
+      }
+
+      const nextBalance = Math.max(0, state.balance - input.cost + input.reward);
+      const nextNeeds: PlayerNeeds = {
+        hunger: clampNeed(baseNeeds.hunger + (input.deltas.hunger ?? 0)),
+        thirst: clampNeed(baseNeeds.thirst + (input.deltas.thirst ?? 0)),
+        energy: clampNeed(baseNeeds.energy + (input.deltas.energy ?? 0)),
+        spiritual: clampNeed(baseNeeds.spiritual + (input.deltas.spiritual ?? 0)),
+        mood: clampNeed(baseNeeds.mood + (input.deltas.mood ?? 0))
+      };
+
+      this.db
+        .prepare(
+          `UPDATE player_states
+           SET balance = ?, hunger = ?, thirst = ?, energy = ?, spiritual = ?, mood = ?, updated_at = datetime('now')
+           WHERE user_id = ?`
+        )
+        .run(
+          nextBalance,
+          nextNeeds.hunger,
+          nextNeeds.thirst,
+          nextNeeds.energy,
+          nextNeeds.spiritual,
+          nextNeeds.mood,
+          input.userId
+        );
+
+      const netAmount = input.reward - input.cost;
+      if (input.cost > 0 || input.reward > 0) {
+        this.db
+          .prepare('INSERT INTO transactions (user_id, kind, amount, note) VALUES (?, ?, ?, ?)')
+          .run(input.userId, input.txKind, netAmount, input.txNote);
+      }
+
+      this.db.exec('COMMIT;');
+      return { ok: true, balance: nextBalance, needs: nextNeeds };
+    } catch (err) {
+      this.db.exec('ROLLBACK;');
+      throw err;
+    }
+  }
+
+  getRecentTransactions(userId: number, limit = 10): PlayerTransactionRecord[] {
+    if (this.isClosed) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT id, kind, amount, note, created_at
+         FROM transactions
+         WHERE user_id = ?
+         ORDER BY id DESC
+         LIMIT ?`
+      )
+      .all(userId, limit);
+
+    return rows.map((r) => ({
+      id: Number(r.id),
+      kind: String(r.kind),
+      amount: Number(r.amount),
+      note: String(r.note),
+      createdAt: String(r.created_at)
+    }));
   }
 
   close(): void {

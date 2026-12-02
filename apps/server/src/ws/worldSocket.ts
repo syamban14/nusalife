@@ -7,6 +7,7 @@ import {
   type ChatChannel,
   type ChatMessagePayload,
   type EmoteId,
+  type PlayerNeeds,
   type RemotePlayerSnapshot,
   type WsClientMessage,
   type WsServerMessage
@@ -40,12 +41,42 @@ function sendJson(socket: WebSocket, payload: WsServerMessage): void {
   }
 }
 
+export interface WorldSocketHub {
+  broadcastAction: (userId: number, bubbleText: string) => void;
+  pushPlayerState: (userId: number, balance: number, needs: PlayerNeeds) => void;
+}
+
 export function registerWorldSocket(
   app: FastifyInstance,
   db: NusaLifeDatabase,
   config: ServerConfig
-): void {
+): WorldSocketHub {
   const onlinePlayers = new Map<number, OnlineClient>();
+
+  function pushPlayerState(userId: number, balance: number, needs: PlayerNeeds): void {
+    const client = onlinePlayers.get(userId);
+    if (!client) return;
+    sendJson(client.socket, { type: 'player:state', balance, needs });
+  }
+
+  function broadcastAction(userId: number, bubbleText: string): void {
+    const sender = onlinePlayers.get(userId);
+    if (!sender) return;
+    for (const client of onlinePlayers.values()) {
+      const dist = Math.hypot(
+        client.snapshot.x - sender.snapshot.x,
+        client.snapshot.z - sender.snapshot.z
+      );
+      if (dist <= EMOTE_BROADCAST_RADIUS) {
+        sendJson(client.socket, {
+          type: 'player:action',
+          id: userId,
+          username: sender.snapshot.username,
+          bubbleText
+        });
+      }
+    }
+  }
 
   function broadcastExcept(senderId: number, payload: WsServerMessage): void {
     const raw = JSON.stringify(payload);
@@ -211,6 +242,8 @@ export function registerWorldSocket(
           if (targetClient.snapshot.id !== userId) {
             sendJson(targetClient.socket, { type: 'chat:receive', message: dmPayload });
           }
+          const updatedMood = db.boostPlayerMood(userId, 1);
+          if (updatedMood) pushPlayerState(userId, updatedMood.balance, updatedMood.needs);
           return;
         }
 
@@ -233,6 +266,8 @@ export function registerWorldSocket(
           }
           sendJson(client.socket, { type: 'chat:receive', message: payload });
         }
+        const updatedMood = db.boostPlayerMood(userId, 1);
+        if (updatedMood) pushPlayerState(userId, updatedMood.balance, updatedMood.needs);
         return;
       }
 
@@ -261,6 +296,8 @@ export function registerWorldSocket(
             });
           }
         }
+        const updatedMood = db.boostPlayerMood(userId, 1);
+        if (updatedMood) pushPlayerState(userId, updatedMood.balance, updatedMood.needs);
       }
     });
 
@@ -280,7 +317,17 @@ export function registerWorldSocket(
     });
   });
 
+  const decayTimer = setInterval(() => {
+    for (const uid of onlinePlayers.keys()) {
+      const decayed = db.applyPassiveNeedsDecay(uid);
+      if (decayed) {
+        pushPlayerState(uid, decayed.balance, decayed.needs);
+      }
+    }
+  }, 30_000);
+
   app.addHook('onClose', async () => {
+    clearInterval(decayTimer);
     for (const [uid, client] of onlinePlayers.entries()) {
       db.updatePlayerPosition(
         uid,
@@ -293,4 +340,9 @@ export function registerWorldSocket(
     }
     onlinePlayers.clear();
   });
+
+  return {
+    broadcastAction,
+    pushPlayerState
+  };
 }
