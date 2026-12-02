@@ -17,7 +17,7 @@ Game simulasi kehidupan & kota berbasis browser menggunakan **Three.js** — rin
 
 | Parameter | Nilai |
 | :--- | :--- |
-| **Phase** | Milestone 1 Complete — Playable Greybox Ready |
+| **Phase** | Living City & 3-Layer Communication Live |
 | **Strategi Produk** | Hybrid Bertahap (MVP Multiplayer RP → Fase 2 City Building) |
 | **Target Platform** | Desktop & Mobile Browser |
 | **Stack Utama** | Vite + Three.js + TypeScript + Fastify + WebSocket + SQLite/PostgreSQL |

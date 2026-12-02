@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import {
+  EMOTE_META,
   clampWorldCoord,
+  type ChatChannel,
+  type ChatMessagePayload,
+  type EmoteId,
   type RemotePlayerSnapshot,
   type WsClientMessage,
   type WsServerMessage
@@ -9,9 +14,24 @@ import {
 import type { ServerConfig } from '../config.js';
 import type { NusaLifeDatabase } from '../db/database.js';
 
+const PROXIMITY_CHAT_RADIUS = 20;
+const EMOTE_BROADCAST_RADIUS = 25;
+const SOCIAL_RATE_LIMIT_MS = 600;
+const MAX_CHAT_LENGTH = 180;
+
 interface OnlineClient {
   socket: WebSocket;
   snapshot: RemotePlayerSnapshot;
+  lastSocialAtMs: number;
+}
+
+function sanitizeChatText(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CHAT_LENGTH);
 }
 
 function sendJson(socket: WebSocket, payload: WsServerMessage): void {
@@ -76,7 +96,7 @@ export function registerWorldSocket(
       anim: 'idle'
     };
 
-    onlinePlayers.set(userId, { socket, snapshot });
+    onlinePlayers.set(userId, { socket, snapshot, lastSocialAtMs: 0 });
 
     sendJson(socket, {
       type: 'clock:sync',
@@ -136,6 +156,111 @@ export function registerWorldSocket(
           yaw: safeYaw,
           anim
         });
+        return;
+      }
+
+      if (msg.type === 'chat:send') {
+        const sender = onlinePlayers.get(userId);
+        if (!sender) return;
+
+        const nowMs = Date.now();
+        if (nowMs - sender.lastSocialAtMs < SOCIAL_RATE_LIMIT_MS) {
+          sendJson(socket, { type: 'chat:error', error: 'Terlalu cepat mengirim pesan.' });
+          return;
+        }
+
+        const cleanText = sanitizeChatText(msg.text);
+        if (!cleanText) return;
+
+        const channel: ChatChannel =
+          msg.channel === 'global' || msg.channel === 'dm' ? msg.channel : 'proximity';
+        sender.lastSocialAtMs = nowMs;
+
+        if (channel === 'dm') {
+          const targetNameQuery = sanitizeChatText(msg.targetUsername ?? '').toLowerCase();
+          if (!targetNameQuery) {
+            sendJson(socket, { type: 'chat:error', error: 'Username tujuan DM wajib diisi.' });
+            return;
+          }
+          let targetClient: OnlineClient | undefined;
+          for (const client of onlinePlayers.values()) {
+            if (client.snapshot.username.toLowerCase() === targetNameQuery) {
+              targetClient = client;
+              break;
+            }
+          }
+          if (!targetClient) {
+            sendJson(socket, {
+              type: 'chat:error',
+              error: `Warga "${msg.targetUsername}" sedang tidak online.`
+            });
+            return;
+          }
+
+          const dmPayload: ChatMessagePayload = {
+            id: randomUUID(),
+            channel: 'dm',
+            senderId: userId,
+            senderName: sender.snapshot.username,
+            targetId: targetClient.snapshot.id,
+            targetName: targetClient.snapshot.username,
+            text: cleanText,
+            sentAtMs: nowMs
+          };
+          sendJson(sender.socket, { type: 'chat:receive', message: dmPayload });
+          if (targetClient.snapshot.id !== userId) {
+            sendJson(targetClient.socket, { type: 'chat:receive', message: dmPayload });
+          }
+          return;
+        }
+
+        const payload: ChatMessagePayload = {
+          id: randomUUID(),
+          channel,
+          senderId: userId,
+          senderName: sender.snapshot.username,
+          text: cleanText,
+          sentAtMs: nowMs
+        };
+
+        for (const client of onlinePlayers.values()) {
+          if (channel === 'proximity') {
+            const dist = Math.hypot(
+              client.snapshot.x - sender.snapshot.x,
+              client.snapshot.z - sender.snapshot.z
+            );
+            if (dist > PROXIMITY_CHAT_RADIUS) continue;
+          }
+          sendJson(client.socket, { type: 'chat:receive', message: payload });
+        }
+        return;
+      }
+
+      if (msg.type === 'player:emote') {
+        const sender = onlinePlayers.get(userId);
+        if (!sender) return;
+
+        const nowMs = Date.now();
+        if (nowMs - sender.lastSocialAtMs < SOCIAL_RATE_LIMIT_MS) return;
+
+        const emoteKey = msg.emote as EmoteId;
+        if (!(emoteKey in EMOTE_META)) return;
+        sender.lastSocialAtMs = nowMs;
+
+        for (const client of onlinePlayers.values()) {
+          const dist = Math.hypot(
+            client.snapshot.x - sender.snapshot.x,
+            client.snapshot.z - sender.snapshot.z
+          );
+          if (dist <= EMOTE_BROADCAST_RADIUS) {
+            sendJson(client.socket, {
+              type: 'player:emote',
+              id: userId,
+              username: sender.snapshot.username,
+              emote: emoteKey
+            });
+          }
+        }
       }
     });
 

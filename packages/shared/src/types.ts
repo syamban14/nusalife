@@ -56,6 +56,29 @@ export interface RemotePlayerSnapshot {
   anim: 'idle' | 'walk';
 }
 
+export type ChatChannel = 'proximity' | 'global' | 'dm';
+
+export type EmoteId = 'wave' | 'smile' | 'pray' | 'cheer' | 'sit';
+
+export const EMOTE_META: Record<EmoteId, { label: string; bubble: string }> = {
+  wave: { label: 'Sapa', bubble: '👋 Halo!' },
+  smile: { label: 'Senyum', bubble: '😊' },
+  pray: { label: 'Doa', bubble: '🤲 Aamiin' },
+  cheer: { label: 'Semangat', bubble: '💪 Semangat!' },
+  sit: { label: 'Santai', bubble: '☕ Santai dulu' }
+};
+
+export interface ChatMessagePayload {
+  id: string;
+  channel: ChatChannel;
+  senderId: number;
+  senderName: string;
+  targetId?: number;
+  targetName?: string;
+  text: string;
+  sentAtMs: number;
+}
+
 export type WsClientMessage =
   | {
       type: 'ping';
@@ -68,6 +91,16 @@ export type WsClientMessage =
       z: number;
       yaw: number;
       anim: 'idle' | 'walk';
+    }
+  | {
+      type: 'chat:send';
+      channel: ChatChannel;
+      text: string;
+      targetUsername?: string;
+    }
+  | {
+      type: 'player:emote';
+      emote: EmoteId;
     };
 
 export type WsServerMessage =
@@ -101,4 +134,18 @@ export type WsServerMessage =
   | {
       type: 'player:left';
       id: number;
+    }
+  | {
+      type: 'chat:receive';
+      message: ChatMessagePayload;
+    }
+  | {
+      type: 'chat:error';
+      error: string;
+    }
+  | {
+      type: 'player:emote';
+      id: number;
+      username: string;
+      emote: EmoteId;
     };

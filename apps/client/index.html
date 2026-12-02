@@ -56,8 +56,71 @@
           </div>
         </div>
 
+        <!-- Prompt Interaksi NPC -->
+        <button id="npc-interact-prompt" class="npc-prompt hidden" type="button">
+          <span class="prompt-key">E</span>
+          <span id="npc-prompt-label">Ngobrol dengan Mbak Siti</span>
+        </button>
+
+        <!-- Modal Dialog Player <-> NPC -->
+        <div id="npc-dialog-modal" class="npc-dialog hidden" role="dialog" aria-modal="false">
+          <div class="npc-dialog-head">
+            <div>
+              <strong id="npc-dialog-name">Nama NPC</strong>
+              <div id="npc-dialog-role" class="muted">Peran</div>
+            </div>
+            <button id="npc-dialog-close" class="btn-chip" type="button">Tutup</button>
+          </div>
+          <div id="npc-dialog-text" class="npc-dialog-body"></div>
+          <div id="npc-dialog-options" class="npc-dialog-options"></div>
+        </div>
+
+        <!-- Panel Chat & Emote Player <-> Player -->
+        <div id="chat-panel" class="chat-panel">
+          <div class="chat-header">
+            <div class="chat-channels" role="tablist">
+              <button class="chat-ch-btn active" data-channel="proximity" type="button">Area 20m</button>
+              <button class="chat-ch-btn" data-channel="global" type="button">Global</button>
+              <button class="chat-ch-btn" data-channel="dm" type="button">DM</button>
+            </div>
+            <button id="btn-chat-toggle" class="btn-chip" type="button">Sembunyikan</button>
+          </div>
+
+          <div id="chat-body" class="chat-body">
+            <div id="chat-messages" class="chat-messages"></div>
+
+            <div class="emote-row" aria-label="Emote Cepat">
+              <button class="emote-btn" data-emote="wave" type="button" title="Sapa">👋</button>
+              <button class="emote-btn" data-emote="smile" type="button" title="Senyum">😊</button>
+              <button class="emote-btn" data-emote="pray" type="button" title="Doa">🤲</button>
+              <button class="emote-btn" data-emote="cheer" type="button" title="Semangat">💪</button>
+              <button class="emote-btn" data-emote="sit" type="button" title="Santai">☕</button>
+            </div>
+
+            <form id="chat-form" class="chat-form">
+              <input
+                id="chat-dm-target"
+                class="chat-dm-input hidden"
+                type="text"
+                placeholder="Username tujuan DM"
+                maxlength="20"
+              />
+              <div class="chat-send-row">
+                <input
+                  id="chat-input"
+                  type="text"
+                  placeholder="Tulis pesan warga..."
+                  maxlength="180"
+                  autocomplete="off"
+                />
+                <button class="btn-chat-send" type="submit">Kirim</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
         <div class="hud-hint">
-          WASD / Joystick gerak • Drag kanan / sentuh layar putar kamera • Scroll zoom
+          WASD / Joystick gerak • E ngobrol NPC • Drag putar kamera • Scroll zoom
         </div>
       </div>
 

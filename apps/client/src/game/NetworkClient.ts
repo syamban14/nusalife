@@ -1,5 +1,8 @@
 import type {
   AvatarConfig,
+  ChatChannel,
+  ChatMessagePayload,
+  EmoteId,
   PublicPlayerInfo,
   RemotePlayerSnapshot,
   WsClientMessage,
@@ -20,6 +23,9 @@ export interface WorldNetworkCallbacks {
   onPlayerJoined: (player: RemotePlayerSnapshot) => void;
   onPlayerMoved: (msg: Extract<WsServerMessage, { type: 'player:moved' }>) => void;
   onPlayerLeft: (id: number) => void;
+  onChatReceive: (message: ChatMessagePayload) => void;
+  onChatError: (error: string) => void;
+  onPlayerEmote: (msg: Extract<WsServerMessage, { type: 'player:emote' }>) => void;
 }
 
 const TOKEN_STORAGE_KEY = 'nusalife_jwt_token';
@@ -128,8 +134,34 @@ export class NetworkClient {
         callbacks.onPlayerMoved(msg);
       } else if (msg.type === 'player:left') {
         callbacks.onPlayerLeft(msg.id);
+      } else if (msg.type === 'chat:receive') {
+        callbacks.onChatReceive(msg.message);
+      } else if (msg.type === 'chat:error') {
+        callbacks.onChatError(msg.error);
+      } else if (msg.type === 'player:emote') {
+        callbacks.onPlayerEmote(msg);
       }
     });
+  }
+
+  sendChat(channel: ChatChannel, text: string, targetUsername?: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const payload: WsClientMessage = {
+      type: 'chat:send',
+      channel,
+      text,
+      targetUsername
+    };
+    this.ws.send(JSON.stringify(payload));
+  }
+
+  sendEmote(emote: EmoteId): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const payload: WsClientMessage = {
+      type: 'player:emote',
+      emote
+    };
+    this.ws.send(JSON.stringify(payload));
   }
 
   sendMove(x: number, y: number, z: number, yaw: number, anim: 'idle' | 'walk'): void {

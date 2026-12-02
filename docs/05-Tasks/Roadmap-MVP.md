@@ -27,7 +27,7 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
 ## Milestone 2 — Custom Avatar Modular & Multiplayer Real-Time
 - [ ] Definisikan skema `AvatarConfig` JSON di `packages/shared` (warna kulit, rambut/hijab/peci, baju, celana, sepatu).
 - [ ] Bangun UI kustomisasi avatar & preview 3D di client + simpan ke database.
-- [ ] Integrasikan `WebSocket` sync (posisi, rotasi, state animasi 10–15 Hz + interpolasi client), WebSocket Text Chat (`proximity`, `global`, `dm`), **Chat Bubble 3D**, dan **Emote Cepat** (Player ↔ Player).
+- [x] Integrasikan `WebSocket` sync (posisi, rotasi, state animasi 10–15 Hz + interpolasi client), WebSocket Text Chat (`proximity`, `global`, `dm`), **Chat Bubble 3D**, dan **Emote Cepat** (Player ↔ Player).
 
 ## Milestone 3 — Aset 3D Distrik 1 Nusantara Modern (Blender + MCP)
 - [ ] Buat 1 base karakter *low-poly* modular & 1–4 PBR Texture Atlas ringan (`< 5 KB`/tekstur).
@@ -43,9 +43,9 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
 - [ ] Implementasi server-authoritative 5 Needs (`Lapar`, `Haus`, `Energi`, `Spiritual/Ibadah`, `Mood`) + HUD indikator.
 - [ ] Implementasi aktivitas **Kerja** di Kantor/Coworking + sistem mata uang & transaksi `Warung/Kafe`.
 - [ ] Implementasi jadwal **5 Waktu Ibadah** di Masjid/Mushola + fitur **Tidur/Istirahat** di Kos/Apartemen.
-- [ ] Tambahkan NPC pengisi kota (pejalan kaki, penjaga warung, rekan kerja, jamaah) secara deterministik mengikuti clock 24 menit.
-- [ ] Implementasi `NpcDialogueProvider` (`RuleBasedDialogueProvider` kontekstual untuk interaksi **Player ↔ NPC** + hook siap AI LLM).
-- [ ] Implementasi **NPC ↔ NPC Ambient Chatter** deterministik berbasis `gameClock` + Chat Bubble 3D.
+- [x] Tambahkan NPC pengisi kota (pejalan kaki, penjaga warung, rekan kerja, jamaah) secara deterministik mengikuti clock 24 menit.
+- [x] Implementasi `NpcDialogueProvider` (`RuleBasedDialogueProvider` kontekstual untuk interaksi **Player ↔ NPC** + hook siap AI LLM).
+- [x] Implementasi **NPC ↔ NPC Ambient Chatter** deterministik berbasis `gameClock` + Chat Bubble 3D.
 
 ## Milestone 5 (Fase 2) — Ekspansi City Building & Properti Pemain
 - [ ] Implementasi mode kamera **Orbit / Isometric** untuk pengelolaan lahan.
