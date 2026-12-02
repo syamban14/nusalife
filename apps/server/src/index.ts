@@ -10,6 +10,7 @@ import { loadConfig, type ServerConfig } from './config.js';
 import { NusaLifeDatabase } from './db/database.js';
 import { registerActivityRoutes } from './routes/activities.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerAvatarRoutes } from './routes/avatar.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerWorldSocket } from './ws/worldSocket.js';
 
@@ -51,6 +52,7 @@ export async function buildServer(overrides?: Partial<ServerConfig>): Promise<Se
   registerAuthRoutes(app, db, config);
   const hub = registerWorldSocket(app, db, config);
   registerActivityRoutes(app, db, config, hub);
+  registerAvatarRoutes(app, db, hub);
 
   if (fs.existsSync(config.clientDistPath)) {
     await app.register(fastifyStatic, {

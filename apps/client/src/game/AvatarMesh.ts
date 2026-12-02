@@ -59,9 +59,9 @@ export class AvatarMesh {
     head.position.set(0, 1.54, 0);
     head.castShadow = true;
 
-    // Headwear (rambut / hijab / peci)
+    // Headwear (rambut / hijab / peci) mengikuti config.hairColor
     if (config.headwear === 'hijab') {
-      const hijabMat = new THREE.MeshStandardMaterial({ color: config.shirtColor, roughness: 0.75 });
+      const hijabMat = new THREE.MeshStandardMaterial({ color: config.hairColor, roughness: 0.75 });
       const hijabWrap = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.4, 0.4), hijabMat);
       hijabWrap.position.set(0, 1.55, -0.02);
       hijabWrap.castShadow = true;
@@ -69,9 +69,12 @@ export class AvatarMesh {
       hijabDrape.position.set(0, 1.31, -0.02);
       this.group.add(hijabWrap, hijabDrape);
     } else if (config.headwear === 'peci') {
-      const hairSide = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.38), hairMat);
+      const hairSide = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.14, 0.38),
+        new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.85 })
+      );
       hairSide.position.set(0, 1.66, -0.01);
-      const peciMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 });
+      const peciMat = new THREE.MeshStandardMaterial({ color: config.hairColor, roughness: 0.85 });
       const peci = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.35), peciMat);
       peci.position.set(0, 1.77, 0);
       peci.castShadow = true;
@@ -100,5 +103,26 @@ export class AvatarMesh {
       this.leftArm.rotation.x *= 0.8;
       this.rightArm.rotation.x *= 0.8;
     }
+  }
+
+  dispose(): void {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+
+    this.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        if (!disposedGeos.has(obj.geometry)) {
+          obj.geometry.dispose();
+          disposedGeos.add(obj.geometry);
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (!disposedMats.has(mat)) {
+            mat.dispose();
+            disposedMats.add(mat);
+          }
+        }
+      }
+    });
   }
 }

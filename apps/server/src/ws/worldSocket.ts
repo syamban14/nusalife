@@ -4,6 +4,7 @@ import type { WebSocket } from 'ws';
 import {
   EMOTE_META,
   clampWorldCoord,
+  type AvatarConfig,
   type ChatChannel,
   type ChatMessagePayload,
   type EmoteId,
@@ -44,6 +45,7 @@ function sendJson(socket: WebSocket, payload: WsServerMessage): void {
 export interface WorldSocketHub {
   broadcastAction: (userId: number, bubbleText: string) => void;
   pushPlayerState: (userId: number, balance: number, needs: PlayerNeeds) => void;
+  broadcastAvatarUpdate: (userId: number, avatar: AvatarConfig) => void;
 }
 
 export function registerWorldSocket(
@@ -341,8 +343,17 @@ export function registerWorldSocket(
     onlinePlayers.clear();
   });
 
+  function broadcastAvatarUpdate(userId: number, avatar: AvatarConfig): void {
+    const client = onlinePlayers.get(userId);
+    if (client) {
+      client.snapshot.avatar = avatar;
+    }
+    broadcastExcept(userId, { type: 'player:avatar', id: userId, avatar });
+  }
+
   return {
     broadcastAction,
-    pushPlayerState
+    pushPlayerState,
+    broadcastAvatarUpdate
   };
 }

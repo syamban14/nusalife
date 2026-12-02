@@ -32,6 +32,7 @@ export interface WorldNetworkCallbacks {
   onPlayerEmote: (msg: Extract<WsServerMessage, { type: 'player:emote' }>) => void;
   onPlayerState: (balance: number, needs: PlayerNeeds) => void;
   onPlayerAction: (msg: Extract<WsServerMessage, { type: 'player:action' }>) => void;
+  onPlayerAvatar: (id: number, avatar: AvatarConfig) => void;
 }
 
 const TOKEN_STORAGE_KEY = 'nusalife_jwt_token';
@@ -148,6 +149,25 @@ export class NetworkClient {
     return data;
   }
 
+  async updateAvatar(
+    token: string,
+    avatar: AvatarConfig
+  ): Promise<{ ok: true; avatar: AvatarConfig }> {
+    const res = await fetch('/api/player/avatar', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(avatar)
+    });
+    const data = (await res.json()) as { ok: true; avatar: AvatarConfig; error?: string };
+    if (!res.ok) {
+      throw new Error(data.error ?? 'Gagal menyimpan tampilan avatar');
+    }
+    return data;
+  }
+
   connectSocket(token: string, callbacks: WorldNetworkCallbacks): void {
     this.disconnectSocket();
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -191,6 +211,8 @@ export class NetworkClient {
         callbacks.onPlayerState(msg.balance, msg.needs);
       } else if (msg.type === 'player:action') {
         callbacks.onPlayerAction(msg);
+      } else if (msg.type === 'player:avatar') {
+        callbacks.onPlayerAvatar(msg.id, msg.avatar);
       }
     });
   }

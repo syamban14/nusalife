@@ -21,6 +21,14 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   shoeColor: '#111827'
 };
 
+export const AVATAR_PRESETS = {
+  skin: ['#f5d0b5', '#e5b293', '#d99b78', '#c6865c', '#8d5524'],
+  hair: ['#111827', '#3f2a1d', '#0f9d78', '#e11d48', '#f8fafc'],
+  shirt: ['#0f9d78', '#2563eb', '#d97706', '#7c3aed', '#e11d48', '#f8fafc'],
+  pants: ['#1e293b', '#334155', '#3f3f46', '#78350f', '#0f172a'],
+  shoe: ['#111827', '#451a03', '#334155', '#f1f5f9']
+} as const;
+
 export interface PlayerNeeds {
   hunger: number;
   thirst: number;
@@ -178,4 +186,9 @@ export type WsServerMessage =
       id: number;
       username: string;
       bubbleText: string;
+    }
+  | {
+      type: 'player:avatar';
+      id: number;
+      avatar: AvatarConfig;
     };

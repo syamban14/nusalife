@@ -429,6 +429,21 @@ export class NusaLifeDatabase {
     }));
   }
 
+  updatePlayerAvatar(userId: number, avatar: AvatarConfig): AvatarConfig {
+    const normalized: AvatarConfig = { ...DEFAULT_AVATAR_CONFIG, ...avatar };
+    if (this.isClosed) return normalized;
+
+    this.db
+      .prepare(
+        `UPDATE avatars
+         SET config_json = ?, updated_at = datetime('now')
+         WHERE user_id = ?`
+      )
+      .run(JSON.stringify(normalized), userId);
+
+    return normalized;
+  }
+
   close(): void {
     if (this.isClosed) return;
     this.isClosed = true;

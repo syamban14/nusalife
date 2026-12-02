@@ -24,9 +24,9 @@ Kembali ke [[00-Home]]. Terkait: [[GDD-NusaLife]], [[Tech-Stack-and-Multiplayer]
 - [x] Setup scene `Three.js` dasar (ground grid, sky & pencahayaan dinamis siklus 24 menit sinkron server).
 - [x] Implementasi kamera Third-Person (+ toggle Orbit) & kontrol gerak responsif (Desktop WASD/Mouse & Mobile Virtual Joystick/Touch).
 
-## Milestone 2 — Custom Avatar Modular & Multiplayer Real-Time
-- [ ] Definisikan skema `AvatarConfig` JSON di `packages/shared` (warna kulit, rambut/hijab/peci, baju, celana, sepatu).
-- [ ] Bangun UI kustomisasi avatar & preview 3D di client + simpan ke database.
+## Milestone 2 — Custom Avatar Modular & Multiplayer Real-Time (Selesai)
+- [x] Definisikan skema `AvatarConfig` JSON di `packages/shared` (warna kulit, rambut/hijab/peci, baju, celana, sepatu).
+- [x] Bangun UI kustomisasi avatar & preview 3D di client + simpan ke database.
 - [x] Integrasikan `WebSocket` sync (posisi, rotasi, state animasi 10–15 Hz + interpolasi client), WebSocket Text Chat (`proximity`, `global`, `dm`), **Chat Bubble 3D**, dan **Emote Cepat** (Player ↔ Player).
 
 ## Milestone 3 — Aset 3D Distrik 1 Nusantara Modern (Blender + MCP)

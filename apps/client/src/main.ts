@@ -1,6 +1,7 @@
 import './styles/main.css';
 import * as THREE from 'three';
 import {
+  AVATAR_PRESETS,
   EMOTE_META,
   RuleBasedDialogueProvider,
   computeGameTime,
@@ -9,6 +10,7 @@ import {
   getZoneLabel,
   type ActivityDefinition,
   type ActivityId,
+  type AvatarConfig,
   type ChatChannel,
   type ChatMessagePayload,
   type EmoteId,
@@ -20,6 +22,7 @@ import {
   type ZoneId
 } from '@nusalife/shared';
 import { AvatarMesh } from './game/AvatarMesh';
+import { AvatarPreview } from './game/AvatarPreview';
 import { BubbleOverlay } from './game/BubbleOverlay';
 import { NetworkClient } from './game/NetworkClient';
 import { NpcManager } from './game/NpcManager';
@@ -63,6 +66,7 @@ const hudPrayer = document.getElementById('hud-prayer') as HTMLElement;
 const hudWsStatus = document.getElementById('hud-ws-status') as HTMLElement;
 const hudFps = document.getElementById('hud-fps') as HTMLElement;
 const hudToast = document.getElementById('hud-toast') as HTMLDivElement;
+const btnAvatarEditor = document.getElementById('btn-avatar-editor') as HTMLButtonElement;
 const btnCameraMode = document.getElementById('btn-camera-mode') as HTMLButtonElement;
 const btnLogout = document.getElementById('btn-logout') as HTMLButtonElement;
 const joystickZone = document.getElementById('joystick-zone') as HTMLElement;
@@ -75,8 +79,29 @@ const activityZoneTitle = document.getElementById('activity-zone-title') as HTML
 const activityZoneBalance = document.getElementById('activity-zone-balance') as HTMLElement;
 const activityList = document.getElementById('activity-list') as HTMLDivElement;
 const activityHistory = document.getElementById('activity-history') as HTMLDivElement;
+const btnKosAvatar = document.getElementById('btn-kos-avatar') as HTMLButtonElement;
 const btnToggleHistory = document.getElementById('btn-toggle-history') as HTMLButtonElement;
 const activityModalClose = document.getElementById('activity-modal-close') as HTMLButtonElement;
+
+const avatarModal = document.getElementById('avatar-modal') as HTMLDivElement;
+const avatarPreviewCanvas = document.getElementById('avatar-preview-canvas') as HTMLCanvasElement;
+const avatarModalClose = document.getElementById('avatar-modal-close') as HTMLButtonElement;
+const btnAvatarCancel = document.getElementById('btn-avatar-cancel') as HTMLButtonElement;
+const btnAvatarSave = document.getElementById('btn-avatar-save') as HTMLButtonElement;
+const btnAvatarRandom = document.getElementById('btn-avatar-random') as HTMLButtonElement;
+const headwearBtns = document.querySelectorAll<HTMLButtonElement>('#avatar-headwear-tabs .hw-btn');
+
+const avSkinPicker = document.getElementById('av-skin-picker') as HTMLInputElement;
+const avHairPicker = document.getElementById('av-hair-picker') as HTMLInputElement;
+const avShirtPicker = document.getElementById('av-shirt-picker') as HTMLInputElement;
+const avPantsPicker = document.getElementById('av-pants-picker') as HTMLInputElement;
+const avShoePicker = document.getElementById('av-shoe-picker') as HTMLInputElement;
+
+const avSkinSwatches = document.getElementById('av-skin-swatches') as HTMLDivElement;
+const avHairSwatches = document.getElementById('av-hair-swatches') as HTMLDivElement;
+const avShirtSwatches = document.getElementById('av-shirt-swatches') as HTMLDivElement;
+const avPantsSwatches = document.getElementById('av-pants-swatches') as HTMLDivElement;
+const avShoeSwatches = document.getElementById('av-shoe-swatches') as HTMLDivElement;
 
 const npcPromptBtn = document.getElementById('npc-interact-prompt') as HTMLButtonElement;
 const npcPromptLabel = document.getElementById('npc-prompt-label') as HTMLElement;
@@ -100,6 +125,7 @@ const worldScene = new WorldScene(canvas);
 const bubbleOverlay = new BubbleOverlay(nametagsLayer, worldScene);
 const npcManager = new NpcManager(worldScene.scene, bubbleOverlay);
 const dialogueProvider = new RuleBasedDialogueProvider();
+const avatarPreview = new AvatarPreview(avatarPreviewCanvas);
 const controller = new PlayerController(
   canvas,
   joystickZone,
@@ -121,6 +147,8 @@ let nearestNpc: NpcDefinition | null = null;
 let talkingNpc: NpcDefinition | null = null;
 let activeZone: ZoneId = 'alun-alun';
 let openActivityZone: ZoneId | null = null;
+let isAvatarModalOpen = false;
+let draftAvatar: AvatarConfig | null = null;
 let toastTimerId: number | null = null;
 
 const activityCooldowns = new Map<ActivityId, number>();
@@ -207,6 +235,94 @@ function boostLocalMood(amount: number): void {
     mood: Math.min(100, activePlayer.state.needs.mood + amount)
   };
   applyNeedsToDom(activePlayer.state.balance, nextNeeds);
+}
+
+function rebuildLocalAvatar(config: AvatarConfig): void {
+  if (localAvatar) {
+    worldScene.scene.remove(localAvatar.group);
+    localAvatar.dispose();
+  }
+  localAvatar = new AvatarMesh(config);
+  localAvatar.group.position.copy(controller.position);
+  localAvatar.group.rotation.y = controller.yaw;
+  worldScene.scene.add(localAvatar.group);
+}
+
+function renderSwatchGroup(
+  container: HTMLDivElement,
+  colors: ReadonlyArray<string>,
+  selectedColor: string,
+  onSelect: (hex: string) => void
+): void {
+  container.innerHTML = '';
+  for (const hex of colors) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = hex.toLowerCase() === selectedColor.toLowerCase() ? 'swatch-btn active' : 'swatch-btn';
+    btn.style.backgroundColor = hex;
+    btn.title = hex;
+    btn.addEventListener('click', () => onSelect(hex));
+    container.appendChild(btn);
+  }
+}
+
+function syncAvatarEditorControls(): void {
+  if (!draftAvatar) return;
+  const draft = draftAvatar;
+
+  headwearBtns.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.headwear === draft.headwear);
+  });
+
+  avSkinPicker.value = draft.skinColor;
+  avHairPicker.value = draft.hairColor;
+  avShirtPicker.value = draft.shirtColor;
+  avPantsPicker.value = draft.pantsColor;
+  avShoePicker.value = draft.shoeColor;
+
+  renderSwatchGroup(avSkinSwatches, AVATAR_PRESETS.skin, draft.skinColor, (hex) => {
+    draft.skinColor = hex;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draft);
+  });
+  renderSwatchGroup(avHairSwatches, AVATAR_PRESETS.hair, draft.hairColor, (hex) => {
+    draft.hairColor = hex;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draft);
+  });
+  renderSwatchGroup(avShirtSwatches, AVATAR_PRESETS.shirt, draft.shirtColor, (hex) => {
+    draft.shirtColor = hex;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draft);
+  });
+  renderSwatchGroup(avPantsSwatches, AVATAR_PRESETS.pants, draft.pantsColor, (hex) => {
+    draft.pantsColor = hex;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draft);
+  });
+  renderSwatchGroup(avShoeSwatches, AVATAR_PRESETS.shoe, draft.shoeColor, (hex) => {
+    draft.shoeColor = hex;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draft);
+  });
+}
+
+function openAvatarModal(): void {
+  if (!activePlayer) return;
+  closeNpcDialog();
+  closeActivityModal();
+  draftAvatar = { ...activePlayer.avatar };
+  isAvatarModalOpen = true;
+  syncAvatarEditorControls();
+  avatarModal.classList.remove('hidden');
+  avatarPreview.start(draftAvatar);
+}
+
+function closeAvatarModal(): void {
+  isAvatarModalOpen = false;
+  draftAvatar = null;
+  avatarPreview.stop();
+  avatarModal.classList.add('hidden');
 }
 
 function formatEffectsSummary(act: ActivityDefinition): string {
@@ -309,8 +425,10 @@ function openActivityModal(zone: ZoneId): void {
   const list = getActivitiesForZone(zone);
   if (list.length === 0) return;
   closeNpcDialog();
+  closeAvatarModal();
   openActivityZone = zone;
   activityZoneTitle.textContent = getZoneLabel(zone);
+  btnKosAvatar.classList.toggle('hidden', zone !== 'kos');
   if (activePlayer) {
     activityZoneBalance.textContent = `Rp ${activePlayer.state.balance.toLocaleString('id-ID')}`;
   }
@@ -363,6 +481,7 @@ function removeRemotePlayer(id: number): void {
   const entry = remotePlayers.get(id);
   if (!entry) return;
   worldScene.scene.remove(entry.mesh.group);
+  entry.mesh.dispose();
   bubbleOverlay.unregister(entry.overlayId);
   remotePlayers.delete(id);
 }
@@ -376,6 +495,7 @@ function closeNpcDialog(): void {
 function openNpcDialog(npc: NpcDefinition): void {
   if (!activePlayer) return;
   closeActivityModal();
+  closeAvatarModal();
   talkingNpc = npc;
   npcManager.setTalkingNpc(npc.id);
 
@@ -418,8 +538,10 @@ function openNpcDialog(npc: NpcDefinition): void {
 function clearWorldSession(): void {
   closeNpcDialog();
   closeActivityModal();
+  closeAvatarModal();
   if (localAvatar) {
     worldScene.scene.remove(localAvatar.group);
+    localAvatar.dispose();
     localAvatar = null;
   }
   if (localOverlayId) {
@@ -444,17 +566,15 @@ function enterWorld(
   worldEpochMs = epochMs;
   serverTimeOffsetMs = serverTimeMs - Date.now();
 
-  localAvatar = new AvatarMesh(player.avatar);
-  worldScene.scene.add(localAvatar.group);
-  localOverlayId = `local:${player.id}`;
-  bubbleOverlay.register(localOverlayId, player.username, false);
-
   controller.setInitialTransform(
     player.state.x,
     player.state.y,
     player.state.z,
     player.state.yaw
   );
+  rebuildLocalAvatar(player.avatar);
+  localOverlayId = `local:${player.id}`;
+  bubbleOverlay.register(localOverlayId, player.username, false);
 
   hudUsername.textContent = player.username;
   hudZone.textContent = getZoneLabel(player.state.zone);
@@ -464,7 +584,7 @@ function enterWorld(
   appendChatLine(
     'ch-system',
     '',
-    'Selamat datang! Tekan F di zona bangunan untuk bekerja/makan/ibadah/tidur, atau E untuk ngobrol NPC.'
+    'Selamat datang! Klik Avatar di atas untuk ubah gaya, F untuk aktivitas zona, E untuk ngobrol NPC.'
   );
 
   authOverlay.classList.add('hidden');
@@ -521,6 +641,20 @@ function enterWorld(
       } else if (remotePlayers.has(msg.id)) {
         bubbleOverlay.showBubble(`player:${msg.id}`, msg.bubbleText, 'emote', 4200);
       }
+    },
+    onPlayerAvatar: (id, avatar) => {
+      const entry = remotePlayers.get(id);
+      if (!entry) return;
+      entry.snapshot.avatar = avatar;
+      const oldPos = entry.mesh.group.position.clone();
+      const oldYaw = entry.mesh.group.rotation.y;
+      worldScene.scene.remove(entry.mesh.group);
+      entry.mesh.dispose();
+      const nextMesh = new AvatarMesh(avatar);
+      nextMesh.group.position.copy(oldPos);
+      nextMesh.group.rotation.y = oldYaw;
+      worldScene.scene.add(nextMesh.group);
+      entry.mesh = nextMesh;
     }
   });
 }
@@ -554,6 +688,83 @@ authForm.addEventListener('submit', async (e) => {
     authError.classList.remove('hidden');
   } finally {
     authSubmit.disabled = false;
+  }
+});
+
+btnAvatarEditor.addEventListener('click', () => {
+  if (isAvatarModalOpen) {
+    closeAvatarModal();
+  } else {
+    openAvatarModal();
+  }
+});
+
+btnKosAvatar.addEventListener('click', () => {
+  openAvatarModal();
+});
+
+avatarModalClose.addEventListener('click', () => closeAvatarModal());
+btnAvatarCancel.addEventListener('click', () => closeAvatarModal());
+
+headwearBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!draftAvatar) return;
+    draftAvatar.headwear = btn.dataset.headwear as HeadwearStyle;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draftAvatar);
+  });
+});
+
+const bindColorInput = (
+  el: HTMLInputElement,
+  key: 'skinColor' | 'hairColor' | 'shirtColor' | 'pantsColor' | 'shoeColor'
+): void => {
+  el.addEventListener('input', () => {
+    if (!draftAvatar) return;
+    draftAvatar[key] = el.value;
+    syncAvatarEditorControls();
+    avatarPreview.setConfig(draftAvatar);
+  });
+};
+
+bindColorInput(avSkinPicker, 'skinColor');
+bindColorInput(avHairPicker, 'hairColor');
+bindColorInput(avShirtPicker, 'shirtColor');
+bindColorInput(avPantsPicker, 'pantsColor');
+bindColorInput(avShoePicker, 'shoeColor');
+
+btnAvatarRandom.addEventListener('click', () => {
+  const pick = <T>(arr: ReadonlyArray<T>): T => arr[Math.floor(Math.random() * arr.length)]!;
+  const headwears: ReadonlyArray<HeadwearStyle> = ['hair', 'hijab', 'peci'];
+  draftAvatar = {
+    headwear: pick(headwears),
+    skinColor: pick(AVATAR_PRESETS.skin),
+    hairColor: pick(AVATAR_PRESETS.hair),
+    shirtColor: pick(AVATAR_PRESETS.shirt),
+    pantsColor: pick(AVATAR_PRESETS.pants),
+    shoeColor: pick(AVATAR_PRESETS.shoe)
+  };
+  syncAvatarEditorControls();
+  avatarPreview.setConfig(draftAvatar);
+});
+
+btnAvatarSave.addEventListener('click', async () => {
+  const token = network.getSavedToken();
+  if (!token || !activePlayer || !draftAvatar) return;
+  btnAvatarSave.disabled = true;
+  try {
+    const res = await network.updateAvatar(token, draftAvatar);
+    activePlayer.avatar = res.avatar;
+    rebuildLocalAvatar(res.avatar);
+    closeAvatarModal();
+    showToast('Tampilan avatar disimpan!');
+    if (localOverlayId) {
+      bubbleOverlay.showBubble(localOverlayId, '✨ Tampilan baru!', 'emote', 3600);
+    }
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Gagal menyimpan avatar', true);
+  } finally {
+    btnAvatarSave.disabled = false;
   }
 });
 
@@ -644,15 +855,22 @@ window.addEventListener('keydown', (e) => {
   ) {
     return;
   }
-  if (e.code === 'KeyE' && activePlayer && nearestNpc && !talkingNpc) {
+  if (e.code === 'KeyE' && activePlayer && nearestNpc && !talkingNpc && !isAvatarModalOpen) {
     e.preventDefault();
     openNpcDialog(nearestNpc);
-  } else if (e.code === 'KeyF' && activePlayer && activeZone !== 'jalan' && !openActivityZone) {
+  } else if (
+    e.code === 'KeyF' &&
+    activePlayer &&
+    activeZone !== 'jalan' &&
+    !openActivityZone &&
+    !isAvatarModalOpen
+  ) {
     e.preventDefault();
     openActivityModal(activeZone);
   } else if (e.code === 'Escape') {
     if (talkingNpc) closeNpcDialog();
     if (openActivityZone) closeActivityModal();
+    if (isAvatarModalOpen) closeAvatarModal();
   }
 });
 
@@ -762,7 +980,7 @@ function animate(nowMs: number): void {
 
     // Prompt aktivitas zona [F]
     const zoneActivities = getActivitiesForZone(activeZone);
-    if (zoneActivities.length > 0 && !openActivityZone && !talkingNpc) {
+    if (zoneActivities.length > 0 && !openActivityZone && !talkingNpc && !isAvatarModalOpen) {
       zonePromptLabel.textContent = `Aktivitas: ${getZoneLabel(activeZone)}`;
       zoneActivityPrompt.classList.remove('hidden');
     } else {
@@ -800,7 +1018,7 @@ function animate(nowMs: number): void {
     npcManager.update(dt, nowMs, worldEpochMs, serverNowMs, controller.position);
 
     nearestNpc = npcManager.findNearestNpc(controller.position, 4.2);
-    if (nearestNpc && !talkingNpc && !openActivityZone) {
+    if (nearestNpc && !talkingNpc && !openActivityZone && !isAvatarModalOpen) {
       npcPromptLabel.textContent = `Ngobrol dengan ${nearestNpc.name}`;
       npcPromptBtn.classList.remove('hidden');
     } else {

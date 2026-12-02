@@ -30,6 +30,7 @@
             <div id="hud-prayer" class="muted">Berikutnya: Dzuhur 12:00</div>
             <div class="clock-actions">
               <span id="hud-ws-status" class="ws-pill offline">Offline</span>
+              <button id="btn-avatar-editor" class="btn-chip" type="button">Avatar</button>
               <button id="btn-camera-mode" class="btn-chip" type="button">Kamera: Third-Person</button>
               <button id="btn-logout" class="btn-chip danger" type="button">Keluar</button>
             </div>
@@ -88,6 +89,7 @@
               <div id="activity-zone-balance" class="balance">Rp 50.000</div>
             </div>
             <div class="activity-head-actions">
+              <button id="btn-kos-avatar" class="btn-chip hidden" type="button">Ganti Tampilan Avatar</button>
               <button id="btn-toggle-history" class="btn-chip" type="button">Riwayat</button>
               <button id="activity-modal-close" class="btn-chip" type="button">Tutup</button>
             </div>
@@ -150,6 +152,80 @@
                 <button class="btn-chat-send" type="submit">Kirim</button>
               </div>
             </form>
+          </div>
+        </div>
+
+        <!-- Modal Editor Custom Avatar 3D -->
+        <div id="avatar-modal" class="avatar-modal hidden" role="dialog" aria-modal="true">
+          <div class="npc-dialog-head">
+            <div>
+              <strong>Kustomisasi Avatar Warga</strong>
+              <div class="muted">Geser preview 3D untuk memutar • Tersimpan ke akun</div>
+            </div>
+            <button id="avatar-modal-close" class="btn-chip" type="button">Tutup</button>
+          </div>
+
+          <div class="avatar-editor-grid">
+            <div class="avatar-preview-box">
+              <canvas id="avatar-preview-canvas" width="220" height="240"></canvas>
+              <button id="btn-avatar-random" class="btn-chip" type="button">Acak Gaya</button>
+            </div>
+
+            <div class="avatar-controls">
+              <div class="avatar-field">
+                <span>Gaya Kepala</span>
+                <div class="headwear-tabs" id="avatar-headwear-tabs">
+                  <button type="button" class="hw-btn" data-headwear="hair">Rambut</button>
+                  <button type="button" class="hw-btn" data-headwear="hijab">Hijab</button>
+                  <button type="button" class="hw-btn" data-headwear="peci">Peci</button>
+                </div>
+              </div>
+
+              <div class="avatar-field">
+                <div class="field-label-row">
+                  <span>Warna Kulit</span>
+                  <input id="av-skin-picker" type="color" value="#e0ac8b" />
+                </div>
+                <div id="av-skin-swatches" class="swatch-row"></div>
+              </div>
+
+              <div class="avatar-field">
+                <div class="field-label-row">
+                  <span>Rambut / Hijab / Peci</span>
+                  <input id="av-hair-picker" type="color" value="#1f2937" />
+                </div>
+                <div id="av-hair-swatches" class="swatch-row"></div>
+              </div>
+
+              <div class="avatar-field">
+                <div class="field-label-row">
+                  <span>Warna Baju</span>
+                  <input id="av-shirt-picker" type="color" value="#0f9d78" />
+                </div>
+                <div id="av-shirt-swatches" class="swatch-row"></div>
+              </div>
+
+              <div class="avatar-field">
+                <div class="field-label-row">
+                  <span>Warna Celana</span>
+                  <input id="av-pants-picker" type="color" value="#334155" />
+                </div>
+                <div id="av-pants-swatches" class="swatch-row"></div>
+              </div>
+
+              <div class="avatar-field">
+                <div class="field-label-row">
+                  <span>Warna Sepatu</span>
+                  <input id="av-shoe-picker" type="color" value="#111827" />
+                </div>
+                <div id="av-shoe-swatches" class="swatch-row"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="avatar-modal-footer">
+            <button id="btn-avatar-cancel" class="btn-chip" type="button">Batal</button>
+            <button id="btn-avatar-save" class="btn-primary" type="button">Simpan Avatar</button>
           </div>
         </div>
 
